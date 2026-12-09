@@ -13,11 +13,11 @@
 | Understand | Defined the fraud-risk workflow, users, class-imbalance concern, and synthetic-data boundary. | `README.md`, this record | Complete |
 | Plan | Chose a Python API + model pipeline + analyst dashboard, chronological evaluation, local storage, and a deployable container. | `README.md` architecture diagram; `AGENTS.md` | Complete |
 | Build | Implemented feature generation, XGBoost/SMOTENC pipeline, FastAPI scoring, SHAP explanations, SQLite logging, and five dashboard sections. | `fraud_risk/`, `dashboard/app.py` | Complete |
-| Test | Added API tests and CI; current local run: 2 tests passed. Lint and Python compilation also passed during the latest fixes. | `tests/`, `.github/workflows/ci.yml` | Complete locally; CI run badge/result not yet recorded |
+| Test | Added API tests and CI; current local run: 2 tests passed. Lint and Python compilation also passed during the latest fixes. | `tests/`, [.github/workflows/ci.yml](https://github.com/pallavibhalse/sentinel-fraud-risk/blob/main/.github/workflows/ci.yml), [latest CI run](https://github.com/pallavibhalse/sentinel-fraud-risk/actions/runs/48349940713) | Local checks passed; latest GitHub Actions run passed |
 | Review | Fixed training/serving hour consistency, dashboard navigation state handling, transaction history ID mapping, and API link targets. Rechecked lint/tests after fixes. | Current source and test suite | Complete for reviewed issues; no independent security audit claimed |
 | Document | Added setup, architecture, evaluation, limitations, deployment steps, and Codex instructions. | `README.md`, `AGENTS.md`, this file | Complete |
 | Ship | Published the source and its commit history to the public GitHub repository. The README contains reproducible local setup instructions; no hosted app URL is configured yet. | [Public repository](https://github.com/pallavibhalse/sentinel-fraud-risk), `README.md`, `Dockerfile`, `render.yaml`, `start.sh` | Repository and runnable instructions verified; hosted deployment remains optional follow-up |
-| Automate | Added GitHub Actions CI for lint and tests and published the workflow. | `.github/workflows/ci.yml` | Published; first GitHub Actions run has not been verified |
+| Automate | Added GitHub Actions CI for lint and tests and published the workflow. | [.github/workflows/ci.yml](https://github.com/pallavibhalse/sentinel-fraud-risk/blob/main/.github/workflows/ci.yml), [latest CI run](https://github.com/pallavibhalse/sentinel-fraud-risk/actions/runs/48349940713) | Published and passing on the latest commit |
 
 ## Engineering evidence
 
@@ -49,7 +49,7 @@ The chat environment identifies the assistant as Codex based on GPT-6, but does 
 
 - [x] Review tracked files for secret-like patterns and verify Git ignore rules before publishing.
 - [x] Create a public GitHub repository and push this source with a meaningful commit history.
-- [ ] Confirm the GitHub Actions workflow passes on the public repository.
+- [x] Confirm the GitHub Actions workflow passes on the public repository.
 - [ ] Build and run the Docker release, or deploy the Render Blueprint.
 - [x] Add exact runnable release instructions; a hosted live URL remains a follow-up.
 - [ ] Record the actual model/effort and final release evidence; do not invent missing evidence.

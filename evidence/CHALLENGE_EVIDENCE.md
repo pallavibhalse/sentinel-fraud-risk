@@ -1,0 +1,55 @@
+# Codex challenge evidence pack
+
+## Project
+
+**Sentinel — Real-Time Transaction Risk Scoring** is a portfolio demonstration that scores simulated payments, provides a review recommendation, explains model contributions, and records an event in a local dashboard workflow.
+
+**Data boundary:** the training set and sample activity are synthetic. This project contains no real payment-card or customer data and makes no claim of real bank loss reduction or regulatory compliance.
+
+## Lifecycle record
+
+| Stage | Work completed | Evidence in repository | Status |
+|---|---|---|---|
+| Understand | Defined the fraud-risk workflow, users, class-imbalance concern, and synthetic-data boundary. | `README.md`, this record | Complete |
+| Plan | Chose a Python API + model pipeline + analyst dashboard, chronological evaluation, local storage, and a deployable container. | `README.md` architecture diagram; `AGENTS.md` | Complete |
+| Build | Implemented feature generation, XGBoost/SMOTENC pipeline, FastAPI scoring, SHAP explanations, SQLite logging, and five dashboard sections. | `fraud_risk/`, `dashboard/app.py` | Complete |
+| Test | Added API tests and CI; current local run: 2 tests passed. Lint and Python compilation also passed during the latest fixes. | `tests/`, `.github/workflows/ci.yml` | Complete locally; CI run badge/result not yet recorded |
+| Review | Fixed training/serving hour consistency, dashboard navigation state handling, transaction history ID mapping, and API link targets. Rechecked lint/tests after fixes. | Current source and test suite | Complete for reviewed issues; no independent security audit claimed |
+| Document | Added setup, architecture, evaluation, limitations, deployment steps, and Codex instructions. | `README.md`, `AGENTS.md`, this file | Complete |
+| Ship | Prepared Docker/Render configuration. The project is not yet public and has no verified public URL. | `Dockerfile`, `render.yaml`, `start.sh` | Prepared; awaiting publication and hosting setup |
+| Automate | Added GitHub Actions CI for lint and tests. | `.github/workflows/ci.yml` | Workflow committed/published only after GitHub setup; not yet verified on GitHub |
+
+## Engineering evidence
+
+- Local automated tests: **2 passed** on the latest recorded run.
+- Lint: **ruff passed** on the latest recorded run.
+- Python syntax compilation: passed for the dashboard after the reported bug fixes.
+- API endpoints checked from the project machine: `/docs`, `/health`, and `/metrics` returned HTTP 200.
+- Synthetic chronological holdout metrics in the README: PR-AUC 0.260, F1 0.396, and recall at 1% FPR 0.226 at 3.0% synthetic fraud prevalence. These are demo metrics, not real-world performance.
+- Docker image build has not been verified in this environment because Docker is unavailable.
+
+## Codex capabilities and model record
+
+Capabilities used during development included repository/file inspection, code editing, shell commands, local test/lint runs, and browser-based review of the running dashboard. GitHub publishing and a live deployment have not been completed.
+
+The chat environment identifies the assistant as Codex based on GPT-6, but does not expose a verifiable exact model variant or reasoning-effort setting in this repository. Those values are intentionally marked **not captured** rather than guessed. For future challenge work, record the model and effort shown in the Codex client at the time of each major stage.
+
+| Session/stage | Model | Reasoning effort | Evidence |
+|---|---|---|---|
+| Existing implementation and bug-fix sessions | GPT-6 family (session identity); exact variant not exposed | Not captured | Conversation/client metadata unavailable to this repo |
+| Future challenge stages | Record from Codex client | Record from Codex client | Add dated entries below as work happens |
+
+### Future activity log
+
+| Date | Stage/task | Codex capability | Model | Effort | Result / artifact |
+|---|---|---|---|---|---|
+|  |  |  |  |  |  |
+
+## Release checklist
+
+- [ ] Review files for secrets and verify Git ignore rules before publishing.
+- [ ] Create a public GitHub repository and push this source with a meaningful commit history.
+- [ ] Confirm the GitHub Actions workflow passes on the public repository.
+- [ ] Build and run the Docker release, or deploy the Render Blueprint.
+- [ ] Add the verified live URL or exact runnable release instructions.
+- [ ] Record the actual model/effort and final release evidence; do not invent missing evidence.

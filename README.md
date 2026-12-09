@@ -1,0 +1,77 @@
+# Real-Time Credit Card Fraud & Transaction Risk Scoring
+
+An end-to-end portfolio app that scores a simulated payment through a REST API, returns an approve / OTP / block recommendation, records the result, and shows local SHAP risk drivers in an analyst dashboard.
+
+**Business summary:** Simulate a card payment, see an ML risk score and review action, and inspect the strongest model drivers in one dashboard. The model is trained on synthetic data and is an engineering demonstration, not a bank performance claim. A deployment URL will be added here after connecting a hosting account.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  A[Streamlit analyst app] -->|POST /predict| B[FastAPI scoring API]
+  B --> C[Behavioral features]
+  C --> D[Preprocessing + SMOTE + XGBoost]
+  D --> E[Probability + SHAP reasons]
+  B --> F[(SQLite demo transaction log)]
+  G[Chronological history] --> H[Training + PR metrics]
+  H --> D
+```
+
+## Challenge evidence
+
+The lifecycle record, Codex capability/model notes, verification evidence, and release checklist are in [`evidence/CHALLENGE_EVIDENCE.md`](evidence/CHALLENGE_EVIDENCE.md). Project-specific coding guidance is in [`AGENTS.md`](AGENTS.md).
+
+## Run locally
+
+Requires Python 3.11+.
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
+pip install -e ".[dev]"
+python -m fraud_risk.train --output models
+uvicorn fraud_risk.api:app --reload
+```
+
+In a second terminal, run `streamlit run dashboard/app.py`. The API is at `http://localhost:8000`; docs are at `/docs`. Set `API_URL` to change the dashboard's API address.
+
+In VS Code, open the project folder and use **Terminal → Run Task** to start the API or dashboard from the saved project tasks. The project task file also includes a model-training task.
+
+## Demo behavior
+
+- `POST /predict` accepts a simulated transaction, derives behavioral fields from recent SQLite history, scores, explains, then logs it.
+- `GET /health` reports service and model status. `GET /metrics` returns offline evaluation metrics. `GET /transactions` returns recent events.
+- Use the sidebar's **Overnight high-risk example** to prefill an unusual-hour, distant electronics transaction; the dashboard also has tabs for scoring, model performance, and transaction history.
+- The action policy is configurable with `OTP_THRESHOLD` and `BLOCK_THRESHOLD` (demo defaults: 0.03 and 0.08). Approve below the OTP threshold, request OTP up to the block threshold, then block. The dashboard slider shows validation-set threshold trade-offs; it does not change the server policy.
+- SHAP values explain model contributions, not causation or regulatory compliance.
+
+## Data, training, and evaluation
+
+By default, the project generates 60,000 reproducible synthetic transactions so the demo runs without a bank dataset. Synthetic labels are deliberately correlated with clear risk patterns for demonstrating the pipeline, and the generated hour is derived from the timestamp just as it is during live scoring. For a CSV, provide chronological rows with `timestamp`, `amount`, `merchant_category`, `distance_from_home_km`, and binary `is_fraud` fields:
+
+```bash
+python -m fraud_risk.train --csv path/to/transactions.csv --output models
+```
+
+Rows are sorted by timestamp and split chronologically: older rows train, the next slice fits probability calibration and selects a threshold, and newer rows are held out for final evaluation. Scaling, categorical encoding, and SMOTENC are fitted inside an imbalanced-learn pipeline on training data only; SMOTENC preserves merchant categories while resampling. The classifier uses XGBoost; sigmoid calibration maps its oversampled scores to demo probabilities using only the chronological validation slice.
+
+Accuracy is misleading when fraud is rare: labeling every payment genuine can score highly while catching no fraud. We report PR-AUC (positive-class ranking under imbalance), F1 (precision/recall balance at a chosen threshold), and recall at a 1% false-positive rate (fraud caught under a fixed customer-friction budget). The validation slice fits calibration and selects the F1 threshold; final metrics use the untouched chronological test slice. The checked-in training configuration currently reports PR-AUC 0.260, F1 0.396, and recall at 1% FPR 0.226 on its synthetic chronological test split (3.0% synthetic fraud prevalence). These figures demonstrate software behavior only, not bank performance. Production use requires calibration on representative, chronologically held-out data.
+
+## Deployment
+
+### Run the whole app in Docker
+
+`docker-compose.yml` starts the API and dashboard locally. For a single container, run `docker build -t fraud-risk-app .` then `docker run -p 8501:8501 fraud-risk-app` and open `http://localhost:8501`.
+
+### Deploy on Render
+
+The deployment blueprint serves the dashboard at the site root and routes the FastAPI docs and scoring endpoints through the same public hostname. An Nginx gateway also forwards Streamlit's websocket connection to the dashboard.
+
+The included [`render.yaml`](render.yaml) deploys the dashboard and API together as one Docker web service. To publish it, push this project to a GitHub repository, sign in to Render, choose **New > Blueprint**, select the repository, and apply the `render.yaml` configuration. Render will provide the public `onrender.com` URL; add that link above once deployment completes. The free web service can sleep after 15 minutes idle and takes about a minute to wake. Its local SQLite history is temporary and can disappear after restarts, spin-downs, or deploys. This setup is for a shareable demo; a persistent database and always-on capacity need a separately configured paid service or external database.
+
+The service scores transactions at `POST /predict` and exposes FastAPI's interactive API docs at `/docs` on the same host. The dashboard shows measured request latency; the project does not claim a guaranteed sub-100ms end-to-end response.
+
+## Limitations
+
+This is an educational simulation, not a payment processor or production decision system. Synthetic patterns do not represent customer behavior. Real deployment needs approved data governance, calibration and drift monitoring, load and latency testing, security review, human escalation, and institution-specific compliance review. SHAP alone does not satisfy regulatory requirements.

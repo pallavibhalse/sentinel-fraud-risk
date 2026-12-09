@@ -1,0 +1,301 @@
+"""Sentinel: interactive analyst workspace for simulated transaction risk."""
+import json
+import os
+from datetime import UTC, datetime, timedelta
+
+import pandas as pd
+import requests
+import streamlit as st
+
+API_URL = os.getenv("API_URL", "http://localhost:8000").rstrip("/")
+API_LINK_BASE = os.getenv("API_LINK_BASE", "http://localhost:8000").rstrip("/")
+st.set_page_config(page_title="Sentinel | Risk Operations", page_icon="🛡️", layout="wide")
+
+st.markdown("""
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap');
+  .stApp { background: radial-gradient(ellipse at 7% 0%, #14253d 0, #0a101b 43%, #0a101b 100%); font-family: 'Manrope', sans-serif; }
+  [data-testid="stHeader"] { background: transparent; }
+  .block-container { max-width: 1500px; padding-top: 1.5rem; padding-bottom: 3rem; }
+  [data-testid="stSidebar"] { background: #0e1725; border-right: 1px solid #24334a; }
+  [data-testid="stMetric"] { background: linear-gradient(145deg,#17243a,#101a2a); border: 1px solid #2b3c56; padding: 1rem 1.1rem; border-radius: 15px; }
+  [data-testid="stMetricLabel"] { color: #a9bad0; }
+  [data-testid="stMetricValue"] { color: #f4f7fb; }
+  [data-testid="stTabs"] button { font-weight: 650; }
+  [data-testid="stAlert"] { border-radius: 12px; }
+  div.stButton > button[kind="primary"] { background: linear-gradient(90deg,#0f9b8e,#20b8a6); border: 0; color: #061d21; font-weight: 800; border-radius: 10px; min-height: 2.8rem; }
+  .eyebrow { color:#43d9c2; letter-spacing:.17em; font:500 11px 'DM Mono',monospace; }
+  .hero { border:1px solid #263851; border-radius:20px; padding:24px 28px; background:linear-gradient(115deg,rgba(24,43,67,.94),rgba(15,27,44,.74)); margin:8px 0 18px; }
+  .hero h1 { margin:.25rem 0 .45rem; font-size:2.1rem; letter-spacing:-.045em; }
+  .hero p { color:#afbed0; margin:0; }
+  .card { border:1px solid #263851; border-radius:16px; padding:18px 20px; background:rgba(17,29,46,.78); min-height:112px; }
+  .card-label { color:#91a5bc; font-size:12px; letter-spacing:.08em; text-transform:uppercase; }
+  .card-value { font-size:25px; font-weight:800; padding-top:9px; }
+  .card-note { color:#91a5bc; font-size:12px; padding-top:2px; }
+  .mono { font-family:'DM Mono',monospace; }
+</style>
+""", unsafe_allow_html=True)
+
+
+def api_get(path, params=None):
+    response = requests.get(f"{API_URL}{path}", params=params, timeout=8)
+    response.raise_for_status()
+    return response.json()
+
+
+def api_link(path):
+    return f"{API_LINK_BASE}{path}" if API_LINK_BASE else path
+
+
+def fetch_workspace_data():
+    try:
+        return api_get("/metrics"), api_get("/transactions", {"limit": 500}), api_get("/health"), None
+    except (requests.RequestException, ValueError) as exc:
+        return {}, [], {}, str(exc)
+
+
+def score_transaction(customer, amount, merchant, distance, timestamp):
+    payload = {"user_id": customer, "amount": amount, "merchant_category": merchant,
+        "distance_from_home_km": distance, "timestamp": timestamp}
+    response = requests.post(f"{API_URL}/predict", json=payload, timeout=30)
+    response.raise_for_status()
+    return response.json()
+
+
+def parse_reasons(value):
+    if isinstance(value, list):
+        return value
+    try:
+        return json.loads(value or "[]")
+    except (TypeError, json.JSONDecodeError):
+        return []
+
+
+def launch_scenario():
+    st.session_state["_pending_workspace_page"] = "Live simulator"
+    st.session_state["launch_scenario"] = "Overnight · distant electronics"
+
+
+def action_counts(frame):
+    order = ["APPROVE", "FLAG_FOR_OTP", "BLOCK"]
+    counts = frame["action"].value_counts().reindex(order, fill_value=0)
+    return counts.rename_axis("Decision").reset_index(name="Transactions")
+
+
+if "_pending_workspace_page" in st.session_state:
+    st.session_state["workspace_page"] = st.session_state.pop("_pending_workspace_page")
+
+metrics, transactions, health, api_error = fetch_workspace_data()
+history = pd.DataFrame(transactions)
+if "transaction_id" not in history.columns and "id" in history.columns:
+    history = history.rename(columns={"id": "transaction_id"})
+
+with st.sidebar:
+    st.markdown("# 🛡️ Sentinel")
+    st.markdown('<span class="eyebrow">RISK OPERATIONS CENTER</span>', unsafe_allow_html=True)
+    st.markdown("\n")
+    page = st.radio("WORKSPACE", ["Overview", "Live simulator", "Transaction explorer", "Model lab", "System health"],
+        label_visibility="collapsed", key="workspace_page")
+    st.markdown("---")
+    if health.get("model_loaded"):
+        st.success("Scoring engine online")
+    elif api_error:
+        st.error("Scoring engine unavailable")
+    else:
+        st.warning("Risk model loading")
+    st.markdown(f"[Open interactive API docs ↗]({api_link('/docs')})")
+    st.markdown("---")
+    st.caption("DEMO ENVIRONMENT")
+    st.caption("Synthetic training data · no real card or customer data")
+
+
+def hero(kicker, title, subtitle):
+    st.markdown(f'<section class="hero"><div class="eyebrow">{kicker}</div><h1>{title}</h1><p>{subtitle}</p></section>',
+        unsafe_allow_html=True)
+
+
+def show_score(result):
+    risk = result["risk_percent"]
+    action = result["action"].replace("_", " ")
+    st.markdown(f"### Decision · <span class='mono'>#{result['transaction_id']}</span>", unsafe_allow_html=True)
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Fraud risk", f"{risk:.1f}%", action)
+    c2.metric("End-to-end scoring", f"{result['latency_ms']:.1f} ms", f"Model {result['model_latency_ms']:.1f} ms")
+    c3.metric("Suggested next step", {"APPROVE":"Approve payment", "FLAG_FOR_OTP":"Request OTP", "BLOCK":"Block payment"}.get(result["action"], action))
+    st.progress(min(max(float(result["risk_score"]), 0), 1))
+    left, right = st.columns([1, 1.35])
+    with left:
+        st.markdown("#### Why the model reacted")
+        for reason in result.get("reasons", []):
+            st.markdown(f"- {reason}")
+        with st.expander("Inspect engineered behavior features"):
+            st.json(result.get("features", {}))
+    with right:
+        st.markdown("#### Contribution to this score")
+        impacts = result.get("explanations", [])
+        if impacts:
+            impact_frame = pd.DataFrame(impacts)
+            impact_frame["feature"] = impact_frame["feature"].str.replace("_", " ")
+            st.bar_chart(impact_frame.set_index("feature")["contribution"], horizontal=True, color="#20b8a6")
+        else:
+            st.caption("No material SHAP contributions were returned for this transaction.")
+    st.caption("SHAP explains this model output; it does not establish causation or regulatory compliance.")
+
+
+if page == "Overview":
+    hero("LIVE RISK INTELLIGENCE  /  ANALYST WORKSPACE", "Know the signal behind every swipe.",
+        "A simulated payment journey from behavioral features to an explainable decision, with model trade-offs in view.")
+    if api_error:
+        st.warning(f"The scoring API could not be reached: {api_error}")
+    st.info("Portfolio demonstration using synthetic transactions. All activity and performance figures below are generated demo data.", icon="ℹ️")
+    count = len(history)
+    flagged = int(history["action"].isin(["FLAG_FOR_OTP", "BLOCK"]).sum()) if count else 0
+    blocked = int((history["action"] == "BLOCK").sum()) if count else 0
+    avg_risk = float(history["risk_score"].mean()) if count else 0.0
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Scored in demo", f"{count:,}", "Recent event log")
+    m2.metric("Sent to verification", f"{flagged:,}", f"{flagged/count:.0%} of shown" if count else "Awaiting first score")
+    m3.metric("Block recommendations", f"{blocked:,}", "Model policy output")
+    m4.metric("Mean demo risk", f"{avg_risk:.1%}" if count else "—", "Recent scored activity")
+    st.markdown("\n")
+    col_a, col_b = st.columns([1.15, .85])
+    with col_a:
+        st.markdown("### Decision stream")
+        st.caption("Latest simulated transactions scored by this local demo.")
+        if count:
+            recent = history.head(12).copy()
+            recent["risk_score"] = recent["risk_score"].map(lambda x: f"{x:.1%}")
+            st.dataframe(recent[[c for c in ["transaction_id", "user_id", "amount", "merchant_category", "risk_score", "action"] if c in recent]],
+                hide_index=True, width="stretch")
+        else:
+            st.markdown("No scored events yet. Open **Live simulator** and run a scenario to seed the event stream.")
+    with col_b:
+        st.markdown("### Decision mix")
+        if count:
+            st.bar_chart(action_counts(history).set_index("Decision"), horizontal=True, color="#20b8a6")
+        else:
+            st.caption("Approve, OTP, and block recommendations will appear as you score demo payments.")
+        st.markdown("### Quick launch")
+        st.button("Run a suspicious payment →", type="primary", width="stretch", on_click=launch_scenario)
+
+elif page == "Live simulator":
+    hero("PAYMENT PLAYGROUND", "Simulate a card payment.",
+        "Change the behavioral signals, score instantly, then inspect the recommendation and the reasons that shaped it.")
+    scenarios = {
+        "Everyday grocery": ("demo-grocery", 42.0, "grocery", 3.0, datetime.now(UTC)),
+        "Overnight · distant electronics": ("demo-overnight", 1480.0, "electronics", 420.0,
+            datetime.now(UTC).replace(hour=3, minute=17, second=0, microsecond=0) - timedelta(days=1)),
+        "Travel · foreign merchant": ("demo-traveler", 760.0, "travel", 2800.0, datetime.now(UTC).replace(hour=1, minute=35, second=0, microsecond=0)),
+        "Digital burst": ("demo-digital", 390.0, "digital_goods", 90.0, datetime.now(UTC).replace(minute=2, second=0, microsecond=0)),
+    }
+    scenario_names = list(scenarios)
+    initial = st.session_state.pop("launch_scenario", scenario_names[0])
+    if initial not in scenarios:
+        initial = scenario_names[0]
+    selected = st.selectbox("Choose a starting scenario", scenario_names, index=scenario_names.index(initial))
+    customer0, amount0, merchant0, distance0, time0 = scenarios[selected]
+    with st.form("transaction_form"):
+        st.markdown("#### Transaction details")
+        x1, x2, x3 = st.columns(3)
+        customer = x1.text_input("Demo customer ID", value=customer0)
+        amount = x2.number_input("Amount", min_value=1.0, max_value=100000.0, value=float(amount0), step=10.0)
+        merchant = x3.selectbox("Merchant category", ["grocery", "fuel", "electronics", "travel", "dining", "digital_goods", "other"],
+            index=["grocery", "fuel", "electronics", "travel", "dining", "digital_goods", "other"].index(merchant0))
+        x4, x5 = st.columns(2)
+        distance = x4.number_input("Distance from home (km)", min_value=0.0, max_value=50000.0, value=float(distance0), step=1.0)
+        event_time = x5.datetime_input("Transaction time (UTC)", value=time0.replace(tzinfo=None))
+        submitted = st.form_submit_button("Score this payment", type="primary", width="stretch")
+    if submitted:
+        try:
+            result = score_transaction(customer, amount, merchant, distance, event_time.replace(tzinfo=UTC).isoformat())
+            st.session_state["last_score"] = result
+        except requests.RequestException as exc:
+            st.error(f"Could not reach the scoring API: {exc}")
+    if st.session_state.get("last_score"):
+        st.markdown("---")
+        show_score(st.session_state["last_score"])
+    else:
+        st.caption("Tip: the overnight or digital burst scenarios are designed to demonstrate unusual behavior signals.")
+
+elif page == "Transaction explorer":
+    hero("EVENT INVESTIGATION", "Explore the decision trail.",
+        "Filter scored demo activity, inspect a payment, and export the current view for further analysis.")
+    if history.empty:
+        st.info("No activity to inspect yet. Score a transaction in Live simulator to create the first event.")
+    else:
+        f1, f2, f3 = st.columns(3)
+        actions = sorted(history["action"].dropna().unique().tolist())
+        merchants = sorted(history["merchant_category"].dropna().unique().tolist())
+        chosen_actions = f1.multiselect("Decision", actions, default=actions)
+        chosen_merchants = f2.multiselect("Merchant", merchants, default=merchants)
+        min_risk = f3.slider("Minimum risk score", 0.0, 1.0, 0.0, .01, format="%.0f%%")
+        filtered = history[history["action"].isin(chosen_actions) & history["merchant_category"].isin(chosen_merchants) & (history["risk_score"] >= min_risk)].copy()
+        a, b, c = st.columns(3)
+        a.metric("Matching events", len(filtered))
+        b.metric("Mean risk", f"{filtered['risk_score'].mean():.1%}" if len(filtered) else "—")
+        c.metric("OTP or block", int(filtered["action"].isin(["FLAG_FOR_OTP", "BLOCK"]).sum()))
+        if not filtered.empty:
+            cols = [c for c in ["transaction_id", "timestamp", "user_id", "amount", "merchant_category", "distance_from_home_km", "risk_score", "action"] if c in filtered]
+            st.dataframe(filtered[cols], width="stretch", hide_index=True)
+            options = filtered["transaction_id"].astype(str).tolist()
+            selected_id = st.selectbox("Open an event", options)
+            event = filtered[filtered["transaction_id"].astype(str) == selected_id].iloc[0]
+            with st.expander(f"Transaction #{selected_id} · {event.get('action', '')}", expanded=True):
+                l, r = st.columns(2)
+                l.json({key: event.get(key) for key in ["user_id", "amount", "merchant_category", "timestamp", "distance_from_home_km", "risk_score", "action"]})
+                r.markdown("**Stored decision reasons**")
+                for reason in parse_reasons(event.get("reasons")):
+                    r.markdown(f"- {reason}")
+            st.download_button("Export filtered events as CSV", filtered.to_csv(index=False),
+                file_name="sentinel-filtered-events.csv", mime="text/csv")
+        else:
+            st.warning("No demo events match these filters.")
+
+elif page == "Model lab":
+    hero("MODEL VALIDATION", "Tune the fraud and friction balance.",
+        "Inspect chronological holdout metrics and explore what different review thresholds mean for synthetic validation data.")
+    if not metrics:
+        st.warning("Model metrics are unavailable until the scoring API is ready.")
+    else:
+        p, f, r, prevalence = st.columns(4)
+        p.metric("Chronological PR-AUC", f"{metrics.get('pr_auc', 0):.3f}")
+        f.metric("F1 at selected threshold", f"{metrics.get('f1', 0):.3f}")
+        r.metric("Recall at 1% FPR", f"{metrics.get('recall_at_1pct_fpr', 0):.3f}")
+        prevalence.metric("Synthetic test fraud rate", f"{metrics.get('fraud_rate', 0):.2%}")
+        st.markdown("### Threshold workbench")
+        st.write("Moving the threshold changes how many payments are caught and how many genuine customers may be interrupted. These estimates come from the validation slice.")
+        curve = metrics.get("validation_threshold_curve", [])
+        if curve:
+            default = float(metrics.get("threshold", .35))
+            threshold = st.slider("Review threshold", .01, .99, min(.99, max(.01, default)), .01, key="lab_threshold")
+            chosen = min(curve, key=lambda row: abs(row["threshold"] - threshold))
+            t1, t2, t3, t4 = st.columns(4)
+            t1.metric("Validation precision", f"{chosen['precision']:.1%}")
+            t2.metric("Validation recall", f"{chosen['recall']:.1%}")
+            t3.metric("False-positive rate", f"{chosen['false_positive_rate']:.1%}")
+            t4.metric("Selected threshold", f"{chosen['threshold']:.0%}")
+            curve_frame = pd.DataFrame(curve).set_index("threshold")[["precision", "recall", "false_positive_rate"]]
+            st.line_chart(curve_frame)
+            st.caption("The slider is an offline validation estimate. Live action thresholds are set by OTP_THRESHOLD and BLOCK_THRESHOLD on the API.")
+        with st.expander("How to read these metrics"):
+            st.markdown("- **PR-AUC** measures ranking quality for the rare positive class.\n- **Recall at 1% FPR** asks how much fraud is caught while holding false alarms to a fixed validation rate.\n- **F1** summarizes precision and recall at one selected operating point.\n- Every number here comes from synthetic data and is not evidence of bank performance.")
+
+elif page == "System health":
+    hero("SERVICE STATUS", "The demo stack, at a glance.",
+        "Check the local scoring service, see how the application is wired, and open the API contract.")
+    if api_error:
+        st.error(f"API health request failed: {api_error}")
+    else:
+        h1, h2, h3 = st.columns(3)
+        h1.metric("API status", health.get("status", "unknown").upper())
+        h2.metric("Risk model", "Loaded" if health.get("model_loaded") else "Not loaded")
+        h3.metric("Recent local events", len(history))
+    st.markdown("### Service map")
+    st.markdown("`Streamlit analyst workspace` → `FastAPI /predict` → `behavioral features` → `SMOTENC + XGBoost pipeline` → `risk probability + SHAP` → `SQLite event log`")
+    st.markdown("### API links")
+    st.markdown(f"- [Interactive API docs ↗]({api_link('/docs')})\n- [Health endpoint ↗]({api_link('/health')})\n- [Model metrics ↗]({api_link('/metrics')})")
+    st.markdown("### Operational boundaries")
+    st.markdown("This is a single-node portfolio demo. Local SQLite is intended for exploration. The model was trained on generated synthetic patterns; use representative governed data, calibration, monitoring, and institution-specific validation before any real decision use.")
+
+st.markdown("---")
+st.caption("SENTINEL · SIMULATED TRANSACTION RISK · Educational portfolio project")

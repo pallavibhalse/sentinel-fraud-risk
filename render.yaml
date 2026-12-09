@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: fraud-risk-analyst
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: bash start.sh
+    healthCheckPath: /health
+    envVars:
+      - key: FRAUD_MODEL_PATH
+        value: /app/models/model.joblib
+      - key: FRAUD_DB_PATH
+        value: /tmp/transactions.db
+      - key: API_URL
+        value: http://127.0.0.1:8000
+      - key: API_LINK_BASE
+        value: ""

@@ -1,0 +1,42 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Train fraud risk model",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": ["-m", "fraud_risk.train", "--output", "models"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Run FastAPI scoring service",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": ["-m", "uvicorn", "fraud_risk.api:app", "--reload"],
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": [{"regexp": "^(.*)$"}],
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Waiting for application startup",
+          "endsPattern": "Application startup complete"
+        }
+      }
+    },
+    {
+      "label": "Run Streamlit analyst dashboard",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": ["-m", "streamlit", "run", "dashboard/app.py"],
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": [{"regexp": "^(.*)$"}],
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "You can now view your Streamlit app",
+          "endsPattern": "Local URL:"
+        }
+      }
+    }
+  ]
+}

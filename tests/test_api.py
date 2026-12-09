@@ -30,3 +30,33 @@ def test_predict_returns_risk_action_and_explanation(monkeypatch, tmp_path):
     assert 0 <= payload["risk_score"] <= 1
     assert payload["action"] in {"APPROVE", "FLAG_FOR_OTP", "BLOCK"}
     assert payload["reasons"]
+
+
+def test_case_review_is_logged_and_updates_queue(monkeypatch, tmp_path):
+    monkeypatch.setattr(storage, "DB_PATH", str(tmp_path / "cases.db"))
+    monkeypatch.setattr(api, "model", FakeModel())
+    monkeypatch.setattr(api, "explain", lambda model, features: [
+        {"feature": "amount", "contribution": 0.2}])
+    storage.init_db()
+    client = TestClient(api.app)
+    scored = client.post("/predict", json={
+        "user_id": "case-user", "amount": 850,
+        "merchant_category": "electronics", "distance_from_home_km": 240,
+    })
+    transaction_id = scored.json()["transaction_id"]
+
+    queue = client.get("/cases").json()
+    assert queue[0]["transaction_id"] == transaction_id
+    assert queue[0]["case_status"] == "OPEN"
+
+    response = client.post(f"/transactions/{transaction_id}/review", json={
+        "outcome": "CONFIRMED_FRAUD", "note": "  Customer confirmed this was not theirs.  ",
+    })
+    assert response.status_code == 200
+    assert response.json()["note"] == "Customer confirmed this was not theirs."
+    updated = client.get("/cases").json()[0]
+    assert updated["case_status"] == "REVIEWED"
+    assert updated["review_outcome"] == "CONFIRMED_FRAUD"
+
+    missing = client.post("/transactions/9999/review", json={"outcome": "CLEARED"})
+    assert missing.status_code == 404

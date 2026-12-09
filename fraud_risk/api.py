@@ -5,6 +5,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Literal
 
 import joblib
 import pandas as pd
@@ -13,7 +14,14 @@ from pydantic import BaseModel, Field
 
 from .features import FEATURES, build_features
 from .model import explain, train
-from .storage import init_db, log_transaction, recent_for_user, recent_transactions
+from .storage import (
+    init_db,
+    log_transaction,
+    open_cases,
+    recent_for_user,
+    recent_transactions,
+    record_review,
+)
 
 MODEL_PATH = Path(os.getenv("FRAUD_MODEL_PATH", "models/model.joblib"))
 METRICS_PATH = MODEL_PATH.parent / "metrics.json"
@@ -29,6 +37,11 @@ class Transaction(BaseModel):
     merchant_category: str = Field(min_length=1, max_length=80)
     distance_from_home_km: float = Field(ge=0, le=50_000)
     timestamp: datetime | None = None
+
+
+class AnalystReview(BaseModel):
+    outcome: Literal["CONFIRMED_FRAUD", "CLEARED", "OTP_VERIFIED"]
+    note: str = Field(default="", max_length=500)
 
 
 @asynccontextmanager
@@ -63,6 +76,19 @@ def get_metrics():
 @app.get("/transactions")
 def get_transactions(limit: int = Query(default=50, ge=1, le=500)):
     return recent_transactions(limit)
+
+
+@app.get("/cases")
+def get_cases(limit: int = Query(default=100, ge=1, le=500)):
+    return open_cases(limit)
+
+
+@app.post("/transactions/{transaction_id}/review")
+def review_transaction(transaction_id: int, review: AnalystReview):
+    try:
+        return record_review(transaction_id, review.outcome, review.note.strip())
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @app.post("/predict")

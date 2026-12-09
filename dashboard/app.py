@@ -1,7 +1,9 @@
 """Sentinel: interactive analyst workspace for simulated transaction risk."""
 import json
 import os
+import time
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 import pandas as pd
 import requests
@@ -49,15 +51,22 @@ def api_link(path):
 
 def fetch_workspace_data():
     try:
-        return api_get("/metrics"), api_get("/transactions", {"limit": 500}), api_get("/health"), None
+        return (api_get("/metrics"), api_get("/transactions", {"limit": 500}),
+                api_get("/health"), api_get("/cases", {"limit": 500}), None)
     except (requests.RequestException, ValueError) as exc:
-        return {}, [], {}, str(exc)
+        return {}, [], {}, [], str(exc)
 
 
 def score_transaction(customer, amount, merchant, distance, timestamp):
     payload = {"user_id": customer, "amount": amount, "merchant_category": merchant,
         "distance_from_home_km": distance, "timestamp": timestamp}
     response = requests.post(f"{API_URL}/predict", json=payload, timeout=30)
+    response.raise_for_status()
+    return response.json()
+
+
+def api_post(path, payload):
+    response = requests.post(f"{API_URL}{path}", json=payload, timeout=30)
     response.raise_for_status()
     return response.json()
 
@@ -85,7 +94,7 @@ def action_counts(frame):
 if "_pending_workspace_page" in st.session_state:
     st.session_state["workspace_page"] = st.session_state.pop("_pending_workspace_page")
 
-metrics, transactions, health, api_error = fetch_workspace_data()
+metrics, transactions, health, cases, api_error = fetch_workspace_data()
 history = pd.DataFrame(transactions)
 if "transaction_id" not in history.columns and "id" in history.columns:
     history = history.rename(columns={"id": "transaction_id"})
@@ -94,7 +103,8 @@ with st.sidebar:
     st.markdown("# 🛡️ Sentinel")
     st.markdown('<span class="eyebrow">RISK OPERATIONS CENTER</span>', unsafe_allow_html=True)
     st.markdown("\n")
-    page = st.radio("WORKSPACE", ["Overview", "Live simulator", "Transaction explorer", "Model lab", "System health"],
+    page = st.radio("WORKSPACE", ["Overview", "Live simulator", "Case desk", "Incident replay",
+        "Transaction explorer", "Model lab", "System health"],
         label_visibility="collapsed", key="workspace_page")
     st.markdown("---")
     if health.get("model_loaded"):
@@ -216,6 +226,120 @@ elif page == "Live simulator":
         show_score(st.session_state["last_score"])
     else:
         st.caption("Tip: the overnight or digital burst scenarios are designed to demonstrate unusual behavior signals.")
+
+elif page == "Case desk":
+    hero("HUMAN-IN-THE-LOOP REVIEW", "Turn risk signals into a case decision.",
+        "Investigate flagged demo events, follow the customer timeline, and append an analyst disposition to the audit trail.")
+    if api_error:
+        st.error(f"The case service could not be reached: {api_error}")
+    elif not cases:
+        st.info("No flagged cases yet. Score a high-risk payment or run Incident replay to create a demo case.")
+    else:
+        queue_choice = st.selectbox("Case queue", ["Open cases", "All cases", "Reviewed cases"])
+        if queue_choice == "Open cases":
+            visible_cases = [case for case in cases if case.get("case_status") == "OPEN"]
+        elif queue_choice == "Reviewed cases":
+            visible_cases = [case for case in cases if case.get("case_status") == "REVIEWED"]
+        else:
+            visible_cases = cases
+        if not visible_cases:
+            st.success("There are no cases in this queue.")
+        else:
+            case_table = pd.DataFrame(visible_cases)
+            case_table["risk_score"] = case_table["risk_score"].map(lambda value: f"{value:.1%}")
+            st.dataframe(case_table[[c for c in ["transaction_id", "timestamp", "user_id", "amount",
+                "merchant_category", "risk_score", "action", "case_status"] if c in case_table]],
+                width="stretch", hide_index=True)
+            case_by_id = {str(case["id"]): case for case in visible_cases}
+            selected_case_id = st.selectbox("Investigate case", list(case_by_id),
+                format_func=lambda value: f"#{value} · {case_by_id[value]['action']} · {case_by_id[value]['merchant_category']}")
+            case = case_by_id[selected_case_id]
+            st.markdown(f"### Case #{selected_case_id} · {case['action'].replace('_', ' ')}")
+            left, right = st.columns([.9, 1.1])
+            with left:
+                st.metric("Model risk", f"{float(case['risk_score']):.1%}")
+                st.write(f"**Customer:** `{case['user_id']}`")
+                st.write(f"**Payment:** {case['amount']:,.2f} · {case['merchant_category'].replace('_', ' ')}")
+                st.write(f"**Distance from home:** {case['distance_from_home_km']:,.1f} km")
+                st.write(f"**Transaction time:** {case['timestamp']}")
+                st.markdown("**Model reasons**")
+                for reason in parse_reasons(case.get("reasons")):
+                    st.markdown(f"- {reason}")
+            with right:
+                st.markdown("#### Customer activity timeline")
+                customer_events = history[history["user_id"] == case["user_id"]].copy() if "user_id" in history else pd.DataFrame()
+                if not customer_events.empty:
+                    customer_events = customer_events.sort_values("timestamp")
+                    customer_events["risk_score"] = customer_events["risk_score"].map(lambda value: f"{value:.1%}")
+                    st.dataframe(customer_events[[c for c in ["timestamp", "amount", "merchant_category",
+                        "distance_from_home_km", "risk_score", "action"] if c in customer_events]],
+                        width="stretch", hide_index=True)
+                else:
+                    st.caption("No nearby activity is available for this demo customer.")
+            if case.get("review_outcome"):
+                with st.expander("Latest analyst disposition", expanded=True):
+                    st.write(f"**{case['review_outcome'].replace('_', ' ')}** · {case.get('reviewed_at', '')}")
+                    st.write(case.get("review_note") or "No case note added.")
+            with st.form(f"review_case_{selected_case_id}"):
+                st.markdown("#### Record an analyst disposition")
+                outcome = st.selectbox("Disposition", ["CONFIRMED_FRAUD", "CLEARED", "OTP_VERIFIED"],
+                    format_func=lambda value: value.replace("_", " ").title())
+                note = st.text_area("Case note (demo only)", max_chars=500,
+                    placeholder="What did the analyst observe or verify?")
+                save_review = st.form_submit_button("Add to audit trail", type="primary", width="stretch")
+            if save_review:
+                try:
+                    api_post(f"/transactions/{case['id']}/review", {"outcome": outcome, "note": note})
+                    st.success("Disposition saved to the local demo audit trail.")
+                    st.rerun()
+                except requests.RequestException as exc:
+                    st.error(f"Could not save the review: {exc}")
+    st.caption("Analyst dispositions are append-only demo records. They do not retrain the model or represent a real bank investigation.")
+
+elif page == "Incident replay":
+    hero("REPLAYABLE FRAUD SCENARIO", "Watch a customer journey unfold.",
+        "A synthetic timeline sends each payment through the live scoring API so you can see normal behavior turn into a suspicious burst.")
+    st.info("This replay creates four synthetic events for a new demo customer. It writes to the local demo log and can be investigated in Case desk.", icon="ℹ️")
+    if st.button("▶ Replay overnight incident", type="primary", width="stretch"):
+        replay_user = f"replay-{uuid4().hex[:8]}"
+        first_time = datetime.now(UTC).replace(hour=20, minute=45, second=0, microsecond=0) - timedelta(days=1)
+        scenario = [
+            ("Everyday grocery", 28.40, "grocery", 3.2, first_time),
+            ("Evening dining", 19.80, "dining", 4.1, first_time + timedelta(minutes=12)),
+            ("Overnight digital purchase", 220.00, "digital_goods", 42.0, first_time + timedelta(hours=6, minutes=24)),
+            ("Distant electronics purchase", 1620.00, "electronics", 930.0, first_time + timedelta(hours=6, minutes=31)),
+        ]
+        replay_rows = []
+        progress = st.progress(0, text="Starting synthetic transaction stream…")
+        stream = st.empty()
+        try:
+            for index, (label, amount_value, merchant, distance_value, event_time) in enumerate(scenario, start=1):
+                scored = score_transaction(replay_user, amount_value, merchant, distance_value, event_time.isoformat())
+                replay_rows.append({"event": label, "time": event_time.strftime("%d %b · %H:%M UTC"),
+                    "amount": amount_value, "merchant": merchant.replace("_", " "),
+                    "risk": scored["risk_percent"], "decision": scored["action"].replace("_", " "),
+                    "id": scored["transaction_id"], "reasons": scored.get("reasons", [])})
+                progress.progress(index / len(scenario), text=f"Scored event {index} of {len(scenario)} · {label}")
+                with stream.container():
+                    st.dataframe(pd.DataFrame([{**row, "risk": f"{row['risk']:.1f}%"} for row in replay_rows])[
+                        ["event", "time", "amount", "merchant", "risk", "decision"]],
+                        width="stretch", hide_index=True)
+                    current = replay_rows[-1]
+                    st.markdown(f"**Latest signal:** {current['event']} → **{current['decision']}** ({current['risk']:.1f}% risk)")
+                    for reason in current["reasons"][:2]:
+                        st.markdown(f"- {reason}")
+                time.sleep(.45)
+            st.session_state["last_incident_replay"] = {"user_id": replay_user, "events": replay_rows}
+            st.success("Replay complete. Open Case desk and search the flagged events for this customer.")
+            st.caption(f"Replay customer ID: `{replay_user}`")
+        except requests.RequestException as exc:
+            st.error(f"The replay stopped because the scoring API could not be reached: {exc}")
+    elif st.session_state.get("last_incident_replay"):
+        prior = st.session_state["last_incident_replay"]
+        st.caption(f"Latest replay customer: `{prior['user_id']}` · {len(prior['events'])} scored events. Re-run to create a fresh customer timeline.")
+        replay_frame = pd.DataFrame([{**row, "risk": f"{row['risk']:.1f}%"} for row in prior["events"]])
+        st.dataframe(replay_frame[["event", "time", "amount", "merchant", "risk", "decision"]],
+            width="stretch", hide_index=True)
 
 elif page == "Transaction explorer":
     hero("EVENT INVESTIGATION", "Explore the decision trail.",

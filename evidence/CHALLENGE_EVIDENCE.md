@@ -13,16 +13,17 @@
 | Understand | Defined the fraud-risk workflow, users, class-imbalance concern, and synthetic-data boundary. | `README.md`, this record | Complete |
 | Plan | Chose a Python API + model pipeline + analyst dashboard, chronological evaluation, local storage, and a deployable container. | `README.md` architecture diagram; `AGENTS.md` | Complete |
 | Build | Implemented feature generation, XGBoost/SMOTENC pipeline, FastAPI scoring, SHAP explanations, SQLite logging, a seven-section dashboard, append-only analyst reviews, and synthetic incident replay through the live API. | `fraud_risk/`, `dashboard/app.py` | Complete |
-| Test | Added API tests and CI; current local run: 3 tests passed. Lint also passed after the case workflow and replay changes. | `tests/`, [.github/workflows/ci.yml](https://github.com/pallavibhalse/sentinel-fraud-risk/blob/main/.github/workflows/ci.yml) | Local checks passed; CI for this change will be checked after publishing |
+| Test | Added API tests and CI; current local run: 3 tests passed. Lint also passed after the case workflow and replay changes. | `tests/`, [.github/workflows/ci.yml](https://github.com/pallavibhalse/sentinel-fraud-risk/blob/main/.github/workflows/ci.yml), [CI run for the feature commit](https://github.com/pallavibhalse/sentinel-fraud-risk/actions/runs/48359837584) | Local checks passed; GitHub Actions passed for the feature commit |
 | Review | Fixed training/serving hour consistency, dashboard navigation state handling, transaction history ID mapping, API link targets, and case-review persistence. Rechecked lint/tests after the latest changes. | Current source and test suite | Complete for reviewed issues; no independent security audit claimed |
 | Document | Added setup, architecture, evaluation, limitations, deployment steps, and Codex instructions. | `README.md`, `AGENTS.md`, this file | Complete |
 | Ship | Published the source and its commit history to the public GitHub repository. The README contains reproducible local setup instructions; no hosted app URL is configured yet. | [Public repository](https://github.com/pallavibhalse/sentinel-fraud-risk), `README.md`, `Dockerfile`, `render.yaml`, `start.sh` | Repository and runnable instructions verified; hosted deployment remains optional follow-up |
-| Automate | Added GitHub Actions CI for lint and tests and published the workflow. | [.github/workflows/ci.yml](https://github.com/pallavibhalse/sentinel-fraud-risk/blob/main/.github/workflows/ci.yml) | Workflow is published; CI for this feature change will be checked after publishing |
+| Automate | Added GitHub Actions CI for lint and tests and published the workflow. | [.github/workflows/ci.yml](https://github.com/pallavibhalse/sentinel-fraud-risk/blob/main/.github/workflows/ci.yml), [CI run for the feature commit](https://github.com/pallavibhalse/sentinel-fraud-risk/actions/runs/48359837584) | Published and passing for the feature commit |
 
 ## Engineering evidence
 
 - Local automated tests: **3 passed** after the analyst-review API and case-queue changes.
 - Lint: **ruff passed** on the latest recorded run.
+- GitHub Actions: **passed** for the published analyst-review and incident-replay feature commit.
 - Python syntax compilation: passed for the dashboard after the reported bug fixes.
 - API endpoints checked from the project machine: `/docs`, `/health`, and `/metrics` returned HTTP 200.
 - Synthetic chronological holdout metrics in the README: PR-AUC 0.260, F1 0.396, and recall at 1% FPR 0.226 at 3.0% synthetic fraud prevalence. These are demo metrics, not real-world performance.

@@ -16,8 +16,8 @@
 | Test | Added API tests and CI; current local run: 2 tests passed. Lint and Python compilation also passed during the latest fixes. | `tests/`, `.github/workflows/ci.yml` | Complete locally; CI run badge/result not yet recorded |
 | Review | Fixed training/serving hour consistency, dashboard navigation state handling, transaction history ID mapping, and API link targets. Rechecked lint/tests after fixes. | Current source and test suite | Complete for reviewed issues; no independent security audit claimed |
 | Document | Added setup, architecture, evaluation, limitations, deployment steps, and Codex instructions. | `README.md`, `AGENTS.md`, this file | Complete |
-| Ship | Prepared Docker/Render configuration. The project is not yet public and has no verified public URL. | `Dockerfile`, `render.yaml`, `start.sh` | Prepared; awaiting publication and hosting setup |
-| Automate | Added GitHub Actions CI for lint and tests. | `.github/workflows/ci.yml` | Workflow committed/published only after GitHub setup; not yet verified on GitHub |
+| Ship | Published the source and two-commit history to the public GitHub repository. The README contains reproducible local setup instructions; no hosted app URL is configured yet. | [Public repository](https://github.com/pallavibhalse/sentinel-fraud-risk), `README.md`, `Dockerfile`, `render.yaml`, `start.sh` | Repository and runnable instructions verified; hosted deployment remains optional follow-up |
+| Automate | Added GitHub Actions CI for lint and tests and published the workflow. | `.github/workflows/ci.yml` | Published; first GitHub Actions run has not been verified |
 
 ## Engineering evidence
 
@@ -30,7 +30,7 @@
 
 ## Codex capabilities and model record
 
-Capabilities used during development included repository/file inspection, code editing, shell commands, local test/lint runs, and browser-based review of the running dashboard. GitHub publishing and a live deployment have not been completed.
+Capabilities used during development included repository/file inspection, code editing, shell commands, local test/lint runs, browser-based review of the running dashboard, and publishing the project through GitHub. A hosted app deployment has not been completed.
 
 The chat environment identifies the assistant as Codex based on GPT-6, but does not expose a verifiable exact model variant or reasoning-effort setting in this repository. Those values are intentionally marked **not captured** rather than guessed. For future challenge work, record the model and effort shown in the Codex client at the time of each major stage.
 
@@ -47,9 +47,9 @@ The chat environment identifies the assistant as Codex based on GPT-6, but does 
 
 ## Release checklist
 
-- [ ] Review files for secrets and verify Git ignore rules before publishing.
-- [ ] Create a public GitHub repository and push this source with a meaningful commit history.
+- [x] Review tracked files for secret-like patterns and verify Git ignore rules before publishing.
+- [x] Create a public GitHub repository and push this source with a meaningful two-commit history.
 - [ ] Confirm the GitHub Actions workflow passes on the public repository.
 - [ ] Build and run the Docker release, or deploy the Render Blueprint.
-- [ ] Add the verified live URL or exact runnable release instructions.
+- [x] Add exact runnable release instructions; a hosted live URL remains a follow-up.
 - [ ] Record the actual model/effort and final release evidence; do not invent missing evidence.

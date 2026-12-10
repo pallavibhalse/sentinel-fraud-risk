@@ -88,3 +88,20 @@ def record_review(transaction_id: int, outcome: str, note: str = ""):
           (transaction_id, outcome, note, created_at))
         return {"review_id": cursor.lastrowid, "transaction_id": transaction_id,
                 "outcome": outcome, "note": note, "created_at": created_at}
+
+
+def review_history(transaction_id: int):
+    """Return every analyst disposition for one flagged transaction, oldest first."""
+    with connect() as db:
+        transaction = db.execute(
+            "SELECT id FROM transactions WHERE id=? AND action IN ('FLAG_FOR_OTP','BLOCK')",
+            (transaction_id,),
+        ).fetchone()
+        if transaction is None:
+            raise LookupError("Flagged transaction not found")
+        rows = db.execute(
+            "SELECT id AS review_id, transaction_id, outcome, note, created_at "
+            "FROM analyst_reviews WHERE transaction_id=? ORDER BY id ASC",
+            (transaction_id,),
+        ).fetchall()
+    return [dict(row) for row in rows]

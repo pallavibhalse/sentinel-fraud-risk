@@ -43,11 +43,11 @@ In VS Code, open the project folder and use **Terminal → Run Task** to start t
 ## Demo behavior
 
 - `POST /predict` accepts a simulated transaction, derives behavioral fields from recent SQLite history, scores, explains, then logs it.
-- `GET /health` reports service and model status. `GET /metrics` returns offline evaluation metrics. `GET /transactions` returns recent events. `GET /cases` returns flagged events and their latest analyst disposition.
+- `GET /health` reports service and model status. `GET /metrics` returns offline evaluation metrics. `GET /transactions` returns recent events. `GET /cases` returns flagged events and their latest analyst disposition. `GET /transactions/{id}/reviews` returns the full append-only analyst review history for a flagged event.
 - Use the sidebar's **Overnight high-risk example** to prefill an unusual-hour, distant electronics transaction; the dashboard also has tabs for scoring, model performance, and transaction history.
 - The Overview opens with a **90-second guided demo**: start an incident replay, inspect the evolving reasons, then use the replay's handoff button to open that customer's cases.
 - **Incident replay** sends a four-event synthetic customer journey through the live scoring API, showing the risk signals as ordinary activity turns into an overnight burst. The replay writes to the demo event log and creates cases for **Case desk**.
-- **Case desk** shows flagged payments, the customer's recent event timeline, stored SHAP reasons, and a human review form. `POST /transactions/{id}/review` appends `CONFIRMED_FRAUD`, `CLEARED`, or `OTP_VERIFIED` with an optional note to the local SQLite audit trail; analyst feedback does not retrain the model.
+- **Case desk** shows flagged payments, the customer's recent event timeline, stored SHAP reasons, and a human review form. `POST /transactions/{id}/review` appends `CONFIRMED_FRAUD`, `CLEARED`, or `OTP_VERIFIED` with an optional note to the local SQLite audit trail; the complete review history is shown in time order. Analyst feedback does not retrain the model.
 - The action policy is configurable with `OTP_THRESHOLD` and `BLOCK_THRESHOLD` (demo defaults: 0.03 and 0.08). Approve below the OTP threshold, request OTP up to the block threshold, then block. The dashboard slider shows validation-set threshold trade-offs; it does not change the server policy.
 - SHAP values explain model contributions, not causation or regulatory compliance.
 

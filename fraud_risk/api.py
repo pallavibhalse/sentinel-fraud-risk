@@ -21,6 +21,7 @@ from .storage import (
     recent_for_user,
     recent_transactions,
     record_review,
+    review_history,
 )
 
 MODEL_PATH = Path(os.getenv("FRAUD_MODEL_PATH", "models/model.joblib"))
@@ -87,6 +88,14 @@ def get_cases(limit: int = Query(default=100, ge=1, le=500)):
 def review_transaction(transaction_id: int, review: AnalystReview):
     try:
         return record_review(transaction_id, review.outcome, review.note.strip())
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/transactions/{transaction_id}/reviews")
+def get_review_history(transaction_id: int):
+    try:
+        return review_history(transaction_id)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

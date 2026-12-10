@@ -58,5 +58,15 @@ def test_case_review_is_logged_and_updates_queue(monkeypatch, tmp_path):
     assert updated["case_status"] == "REVIEWED"
     assert updated["review_outcome"] == "CONFIRMED_FRAUD"
 
+    second = client.post(f"/transactions/{transaction_id}/review", json={
+        "outcome": "OTP_VERIFIED", "note": "Follow-up verified in the demo.",
+    })
+    assert second.status_code == 200
+    audit = client.get(f"/transactions/{transaction_id}/reviews")
+    assert audit.status_code == 200
+    assert [event["outcome"] for event in audit.json()] == ["CONFIRMED_FRAUD", "OTP_VERIFIED"]
+    assert audit.json()[0]["note"] == "Customer confirmed this was not theirs."
+
     missing = client.post("/transactions/9999/review", json={"outcome": "CLEARED"})
     assert missing.status_code == 404
+    assert client.get("/transactions/9999/reviews").status_code == 404

@@ -287,10 +287,18 @@ elif page == "Case desk":
                         width="stretch", hide_index=True)
                 else:
                     st.caption("No nearby activity is available for this demo customer.")
-            if case.get("review_outcome"):
-                with st.expander("Latest analyst disposition", expanded=True):
-                    st.write(f"**{case['review_outcome'].replace('_', ' ')}** · {case.get('reviewed_at', '')}")
-                    st.write(case.get("review_note") or "No case note added.")
+            st.markdown("#### Decision audit trail")
+            st.caption("Model recommendation and explanation are shown above; analyst reviews are appended below in time order.")
+            try:
+                audit_events = api_get(f"/transactions/{case['id']}/reviews")
+                if audit_events:
+                    for audit_event in audit_events:
+                        st.markdown(f"**{audit_event['outcome'].replace('_', ' ').title()}** · {audit_event['created_at']}")
+                        st.write(audit_event.get("note") or "No analyst note added.")
+                else:
+                    st.info("No analyst dispositions recorded yet.")
+            except (requests.RequestException, ValueError):
+                st.warning("The analyst review history could not be loaded.")
             with st.form(f"review_case_{selected_case_id}"):
                 st.markdown("#### Record an analyst disposition")
                 outcome = st.selectbox("Disposition", ["CONFIRMED_FRAUD", "CLEARED", "OTP_VERIFIED"],

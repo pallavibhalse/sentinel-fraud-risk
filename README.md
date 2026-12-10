@@ -49,7 +49,7 @@ In VS Code, open the project folder and use **Terminal → Run Task** to start t
 - **Incident replay** sends a four-event synthetic customer journey through the live scoring API, showing how the risk signal changes over an overnight sequence. After replay, a direct button opens **Case desk** for that customer. The replay writes to the demo event log and creates cases.
 - **Case desk** shows flagged payments, the customer's recent event timeline, stored SHAP reasons, and a human review form. `POST /transactions/{id}/review` appends `CONFIRMED_FRAUD`, `CLEARED`, or `OTP_VERIFIED` with an optional note to the local SQLite audit trail; the complete review history is shown in time order. Analyst feedback does not retrain the model.
 - The action policy is configurable with `OTP_THRESHOLD` and `BLOCK_THRESHOLD` (demo defaults: 0.03 and 0.08). Approve below the OTP threshold, request OTP up to the block threshold, then block. The dashboard slider shows validation-set threshold trade-offs; it does not change the server policy.
-- SHAP values explain model contributions, not causation or regulatory compliance.
+- SHAP values explain contributions to the tree model's raw score; they are not percentage-point changes in calibrated fraud probability, do not establish causation, and do not prove regulatory compliance.
 
 ## Data, training, and evaluation
 

@@ -33,6 +33,7 @@ def test_predict_returns_risk_action_and_explanation(monkeypatch, tmp_path):
     assert payload["action"] in {"APPROVE", "FLAG_FOR_OTP", "BLOCK"}
     assert payload["reasons"]
     assert any("synthetic training pattern" in reason for reason in payload["reasons"])
+    assert all("raw model score" in reason for reason in payload["reasons"])
 
 
 def test_case_review_is_logged_and_updates_queue(monkeypatch, tmp_path):

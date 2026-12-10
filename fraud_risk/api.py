@@ -139,7 +139,7 @@ def predict(tx: Transaction):
             else:
                 detail = feature.replace("_", " ")
             direction = "increased" if item["contribution"] > 0 else "reduced"
-            reasons.append(f"{detail} {direction} model risk (SHAP {item['contribution']:+.3f})")
+            reasons.append(f"{detail} moved the raw model score {direction} (SHAP {item['contribution']:+.3f})")
             if len(reasons) == 3:
                 break
     except (ImportError, ValueError, RuntimeError, AttributeError) as exc:

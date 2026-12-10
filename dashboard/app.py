@@ -34,6 +34,8 @@ st.markdown("""
   .card-label { color:#91a5bc; font-size:12px; letter-spacing:.08em; text-transform:uppercase; }
   .card-value { font-size:25px; font-weight:800; padding-top:9px; }
   .card-note { color:#91a5bc; font-size:12px; padding-top:2px; }
+  .decision-card { min-height: 132px; }
+  .decision-value { font-size: clamp(18px, 1.5vw, 25px); font-weight: 800; padding-top: 10px; overflow-wrap: anywhere; }
   .mono { font-family:'DM Mono',monospace; }
 </style>
 """, unsafe_allow_html=True)
@@ -78,6 +80,11 @@ def parse_reasons(value):
         return json.loads(value or "[]")
     except (TypeError, json.JSONDecodeError):
         return []
+
+
+def format_timestamp(value):
+    parsed = pd.to_datetime(value, utc=True, errors="coerce")
+    return value if pd.isna(parsed) else parsed.strftime("%d %b %Y · %H:%M UTC")
 
 
 def launch_scenario():
@@ -135,7 +142,11 @@ def show_score(result):
     c1, c2, c3 = st.columns(3)
     c1.metric("Fraud risk", f"{risk:.1f}%", action)
     c2.metric("End-to-end scoring", f"{result['latency_ms']:.1f} ms", f"Model {result['model_latency_ms']:.1f} ms")
-    c3.metric("Suggested next step", {"APPROVE":"Approve payment", "FLAG_FOR_OTP":"Request OTP", "BLOCK":"Block payment"}.get(result["action"], action))
+    next_step = {"APPROVE": "Approve payment", "FLAG_FOR_OTP": "Request one-time passcode",
+        "BLOCK": "Block payment"}.get(result["action"], action)
+    c3.markdown(f'<div class="card decision-card"><div class="card-label">Suggested next step</div>'
+        f'<div class="decision-value">{next_step}</div><div class="card-note">Policy recommendation · analyst review may apply</div></div>',
+        unsafe_allow_html=True)
     st.progress(min(max(float(result["risk_score"]), 0), 1))
     left, right = st.columns([1, 1.35])
     with left:
@@ -145,7 +156,8 @@ def show_score(result):
         with st.expander("Inspect engineered behavior features"):
             st.json(result.get("features", {}))
     with right:
-        st.markdown("#### Contribution to this score")
+        st.markdown("#### Model contribution")
+        st.caption("SHAP values are raw model-score units, not percentage points of the calibrated risk probability.")
         impacts = result.get("explanations", [])
         if impacts:
             impact_frame = pd.DataFrame(impacts)
@@ -258,8 +270,14 @@ elif page == "Case desk":
         else:
             case_table = pd.DataFrame(visible_cases)
             case_table["risk_score"] = case_table["risk_score"].map(lambda value: f"{value:.1%}")
-            st.dataframe(case_table[[c for c in ["transaction_id", "timestamp", "user_id", "amount",
-                "merchant_category", "risk_score", "action", "case_status"] if c in case_table]],
+            case_table["timestamp"] = case_table["timestamp"].map(format_timestamp)
+            case_view = case_table[[c for c in ["transaction_id", "timestamp", "user_id", "amount",
+                "merchant_category", "risk_score", "action", "case_status"] if c in case_table]].rename(columns={
+                    "transaction_id": "Case", "timestamp": "Time (UTC)", "user_id": "Customer",
+                    "amount": "Amount", "merchant_category": "Merchant", "risk_score": "Risk",
+                    "action": "Recommendation", "case_status": "Review status",
+                })
+            st.dataframe(case_view,
                 width="stretch", hide_index=True)
             case_by_id = {str(case["id"]): case for case in visible_cases}
             selected_case_id = st.selectbox("Investigate case", list(case_by_id),
@@ -272,7 +290,7 @@ elif page == "Case desk":
                 st.write(f"**Customer:** `{case['user_id']}`")
                 st.write(f"**Payment:** {case['amount']:,.2f} · {case['merchant_category'].replace('_', ' ')}")
                 st.write(f"**Distance from home:** {case['distance_from_home_km']:,.1f} km")
-                st.write(f"**Transaction time:** {case['timestamp']}")
+                st.write(f"**Transaction time:** {format_timestamp(case['timestamp'])}")
                 st.markdown("**Model reasons**")
                 for reason in parse_reasons(case.get("reasons")):
                     st.markdown(f"- {reason}")
@@ -281,10 +299,14 @@ elif page == "Case desk":
                 customer_events = history[history["user_id"] == case["user_id"]].copy() if "user_id" in history else pd.DataFrame()
                 if not customer_events.empty:
                     customer_events = customer_events.sort_values("timestamp")
+                    customer_events["timestamp"] = customer_events["timestamp"].map(format_timestamp)
                     customer_events["risk_score"] = customer_events["risk_score"].map(lambda value: f"{value:.1%}")
-                    st.dataframe(customer_events[[c for c in ["timestamp", "amount", "merchant_category",
-                        "distance_from_home_km", "risk_score", "action"] if c in customer_events]],
-                        width="stretch", hide_index=True)
+                    timeline = customer_events[[c for c in ["timestamp", "amount", "merchant_category",
+                        "distance_from_home_km", "risk_score", "action"] if c in customer_events]].rename(columns={
+                        "timestamp": "Time (UTC)", "amount": "Amount", "merchant_category": "Merchant",
+                        "distance_from_home_km": "Distance (km)", "risk_score": "Risk", "action": "Decision",
+                    })
+                    st.dataframe(timeline, width="stretch", hide_index=True)
                 else:
                     st.caption("No nearby activity is available for this demo customer.")
             st.markdown("#### Decision audit trail")

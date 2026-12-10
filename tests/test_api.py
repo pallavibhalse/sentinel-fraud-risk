@@ -19,7 +19,9 @@ def test_predict_returns_risk_action_and_explanation(monkeypatch, tmp_path):
     monkeypatch.setattr(storage, "DB_PATH", str(tmp_path / "test.db"))
     monkeypatch.setattr(api, "model", FakeModel())
     monkeypatch.setattr(api, "explain", lambda model, features: [
-        {"feature": "amount", "contribution": 0.2}])
+        {"feature": "amount", "contribution": 0.2},
+        {"feature": "is_risky_merchant", "contribution": -0.1},
+    ])
     storage.init_db()
     response = TestClient(api.app).post("/predict", json={
         "user_id": "test-user", "amount": 500,
@@ -30,6 +32,7 @@ def test_predict_returns_risk_action_and_explanation(monkeypatch, tmp_path):
     assert 0 <= payload["risk_score"] <= 1
     assert payload["action"] in {"APPROVE", "FLAG_FOR_OTP", "BLOCK"}
     assert payload["reasons"]
+    assert any("synthetic training pattern" in reason for reason in payload["reasons"])
 
 
 def test_case_review_is_logged_and_updates_queue(monkeypatch, tmp_path):

@@ -134,6 +134,8 @@ def predict(tx: Transaction):
                 detail = f"{features['transactions_last_hour']} previous transactions in the last hour"
             elif feature == "amount_vs_7d_average":
                 detail = f"Amount was {features['amount_vs_7d_average']:.1f}x the 7-day average"
+            elif feature == "is_risky_merchant":
+                detail = "Merchant category is marked higher-risk in the synthetic training pattern"
             else:
                 detail = feature.replace("_", " ")
             direction = "increased" if item["contribution"] > 0 else "reduced"

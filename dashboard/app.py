@@ -351,6 +351,8 @@ elif page == "Incident replay":
             st.session_state["last_incident_replay"] = {"user_id": replay_user, "events": replay_rows}
             st.success("Replay complete. Open Case desk and search the flagged events for this customer.")
             st.caption(f"Replay customer ID: `{replay_user}`")
+            st.button("Continue to this customer's case desk →", type="primary", width="stretch",
+                on_click=open_workspace_page, args=("Case desk",))
         except requests.RequestException as exc:
             st.error(f"The replay stopped because the scoring API could not be reached: {exc}")
     elif st.session_state.get("last_incident_replay"):

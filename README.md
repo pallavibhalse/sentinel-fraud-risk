@@ -2,7 +2,9 @@
 
 An end-to-end portfolio app that scores a simulated payment through a REST API, returns an approve / OTP / block recommendation, records the result, and shows local SHAP risk drivers in an analyst dashboard.
 
-**Business summary:** Simulate a card payment, see an ML risk score and review action, and inspect the strongest model drivers in one dashboard. The model is trained on synthetic data and is an engineering demonstration, not a bank performance claim. A deployment URL will be added here after connecting a hosting account.
+**Live demo:** [Open Sentinel on Render](https://fraud-risk-analyst.onrender.com) · [API health](https://fraud-risk-analyst.onrender.com/health) · [Interactive API docs](https://fraud-risk-analyst.onrender.com/docs)
+
+**Business summary:** Sentinel demonstrates how a payment-risk team could triage suspicious activity. Analysts can score a simulated payment, replay a sequence of events, inspect model risk drivers, and record a case disposition. The model uses synthetic data; this project makes no claim of measured bank impact or production readiness.
 
 ## Architecture
 
@@ -70,7 +72,7 @@ Accuracy is misleading when fraud is rare: labeling every payment genuine can sc
 
 The deployment blueprint serves the dashboard at the site root and routes the FastAPI docs and scoring endpoints through the same public hostname. An Nginx gateway also forwards Streamlit's websocket connection to the dashboard.
 
-The included [`render.yaml`](render.yaml) deploys the dashboard and API together as one Docker web service. To publish it, push this project to a GitHub repository, sign in to Render, choose **New > Blueprint**, select the repository, and apply the `render.yaml` configuration. Render will provide the public `onrender.com` URL; add that link above once deployment completes. The free web service can sleep after 15 minutes idle and takes about a minute to wake. Its local SQLite history is temporary and can disappear after restarts, spin-downs, or deploys. This setup is for a shareable demo; a persistent database and always-on capacity need a separately configured paid service or external database.
+The included [`render.yaml`](render.yaml) deploys the dashboard and API together as one Docker web service. The current public deployment is [fraud-risk-analyst.onrender.com](https://fraud-risk-analyst.onrender.com), built from the public GitHub repository's `main` branch. Render's service dashboard reported commit `6e0484c` as live when this release record was checked. Future code changes reach the deployment after they are committed and pushed to GitHub and Render completes a successful build. The free web service can sleep after inactivity, delaying the first request while it wakes. Its local SQLite history is temporary and can disappear after restarts, spin-downs, or deploys. This setup is for a shareable demo; a persistent database and always-on capacity need a separately configured paid service or external database.
 
 The service scores transactions at `POST /predict` and exposes FastAPI's interactive API docs at `/docs` on the same host. The dashboard shows measured request latency; the project does not claim a guaranteed sub-100ms end-to-end response.
 

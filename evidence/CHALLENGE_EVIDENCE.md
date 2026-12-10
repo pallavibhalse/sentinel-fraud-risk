@@ -12,7 +12,7 @@
 |---|---|---|---|
 | Understand | Defined the fraud-risk workflow, users, class-imbalance concern, and synthetic-data boundary. | `README.md`, this record | Complete |
 | Plan | Chose a Python API + model pipeline + analyst dashboard, chronological evaluation, local storage, and a deployable container. | `README.md` architecture diagram; `AGENTS.md` | Complete |
-| Build | Implemented feature generation, XGBoost/SMOTENC pipeline, FastAPI scoring, SHAP explanations, SQLite logging, a seven-section dashboard, append-only analyst reviews, and synthetic incident replay through the live API. | `fraud_risk/`, `dashboard/app.py` | Complete |
+| Build | Implemented feature generation, XGBoost/SMOTENC pipeline, FastAPI scoring, SHAP explanations, SQLite logging, a seven-section dashboard, append-only analyst reviews, and synthetic incident replay through the live API. Added a judge-friendly guided path from Overview to replay to that customer's case desk. | `fraud_risk/`, `dashboard/app.py` | Complete |
 | Test | Added API tests for health, scoring, case review, and error handling, plus CI for lint and tests. | `tests/`, [.github/workflows/ci.yml](https://github.com/pallavibhalse/sentinel-fraud-risk/blob/main/.github/workflows/ci.yml), [passing CI run for deployed commit `6e0484c`](https://github.com/pallavibhalse/sentinel-fraud-risk/actions/runs/48371538291) | CI passed on deployed commit; current local release checks are recorded below |
 | Review | Fixed training/serving hour consistency, dashboard navigation state handling, transaction history ID mapping, API link targets, and case-review persistence. Rechecked lint/tests after the latest changes. | Current source and test suite | Complete for reviewed issues; no independent security audit claimed |
 | Document | Added setup, architecture, evaluation, limitations, deployment steps, and Codex instructions. | `README.md`, `AGENTS.md`, this file | Complete |
@@ -46,6 +46,7 @@ The chat environment identifies the assistant as Codex based on GPT-6, but does 
 | Date | Stage/task | Codex capability | Model | Effort | Result / artifact |
 |---|---|---|---|---|---|
 | 2026-12-10 | Review and Document: submission-readiness pass | Repository inspection/editing, lint and test execution, live deployment browser check | GPT-6 family; exact variant not exposed | Not exposed in session metadata | README now links to live dashboard/API; evidence records Render release and verified local checks |
+| 2026-12-10 | Build and Test: guided judge demo path | Dashboard code editing, lint and pytest | GPT-6 family; exact variant not exposed | Not exposed in session metadata | Overview now guides the judge from incident replay to case review; local tests and lint passed |
 
 ## Release checklist
 

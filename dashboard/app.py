@@ -85,6 +85,10 @@ def launch_scenario():
     st.session_state["launch_scenario"] = "Overnight · distant electronics"
 
 
+def open_workspace_page(name):
+    st.session_state["_pending_workspace_page"] = name
+
+
 def action_counts(frame):
     order = ["APPROVE", "FLAG_FOR_OTP", "BLOCK"]
     counts = frame["action"].value_counts().reindex(order, fill_value=0)
@@ -158,6 +162,15 @@ if page == "Overview":
     if api_error:
         st.warning(f"The scoring API could not be reached: {api_error}")
     st.info("Portfolio demonstration using synthetic transactions. All activity and performance figures below are generated demo data.", icon="ℹ️")
+    st.markdown("### A 90-second guided demo")
+    guide1, guide2, guide3 = st.columns(3)
+    guide1.markdown("**1 · Replay**  \nSend four fictional payments through the live scoring API.")
+    guide2.markdown("**2 · Explain**  \nWatch risk signals change and inspect the model's reasons.")
+    guide3.markdown("**3 · Review**  \nOpen the case desk and append an analyst disposition.")
+    replay_button, single_button = st.columns([1, 1])
+    replay_button.button("▶ Start guided incident replay", type="primary", width="stretch",
+        on_click=open_workspace_page, args=("Incident replay",))
+    single_button.button("Try one suspicious payment", width="stretch", on_click=launch_scenario)
     count = len(history)
     flagged = int(history["action"].isin(["FLAG_FOR_OTP", "BLOCK"]).sum()) if count else 0
     blocked = int((history["action"] == "BLOCK").sum()) if count else 0
@@ -185,8 +198,6 @@ if page == "Overview":
             st.bar_chart(action_counts(history).set_index("Decision"), horizontal=True, color="#20b8a6")
         else:
             st.caption("Approve, OTP, and block recommendations will appear as you score demo payments.")
-        st.markdown("### Quick launch")
-        st.button("Run a suspicious payment →", type="primary", width="stretch", on_click=launch_scenario)
 
 elif page == "Live simulator":
     hero("PAYMENT PLAYGROUND", "Simulate a card payment.",
@@ -340,6 +351,8 @@ elif page == "Incident replay":
         replay_frame = pd.DataFrame([{**row, "risk": f"{row['risk']:.1f}%"} for row in prior["events"]])
         st.dataframe(replay_frame[["event", "time", "amount", "merchant", "risk", "decision"]],
             width="stretch", hide_index=True)
+        st.button("Continue to this customer's case desk →", type="primary", width="stretch",
+            on_click=open_workspace_page, args=("Case desk",))
 
 elif page == "Transaction explorer":
     hero("EVENT INVESTIGATION", "Explore the decision trail.",

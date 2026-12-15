@@ -4,7 +4,7 @@
 
 **Sentinel — Real-Time Transaction Risk Scoring** is a portfolio demonstration that scores simulated payments, provides a review recommendation, explains model contributions, and records an event in a local dashboard workflow.
 
-**Evidence last reviewed:** 2026-12-15. The working tree has uncommitted changes; release claims below identify the exact code state where available.
+**Evidence last reviewed:** 2026-12-15. Release claims identify the exact verified commit where available.
 
 **Data boundary:** the training set and sample activity are synthetic. This project contains no real payment-card or customer data and makes no claim of real bank loss reduction or regulatory compliance.
 
@@ -14,11 +14,11 @@
 |---|---|---|---|
 | Understand | Defined the fraud-risk workflow, users, class-imbalance concern, and synthetic-data boundary. | `README.md`, this record | Complete |
 | Plan | Chose a Python API + model pipeline + analyst dashboard, chronological evaluation, local storage, and a deployable container. | `README.md` architecture diagram; `AGENTS.md` | Complete |
-| Build | Implemented feature generation, XGBoost/SMOTENC pipeline, FastAPI scoring, SHAP explanations, SQLite logging, a seven-section dashboard, append-only analyst reviews, and synthetic incident replay through the live API. Added a judge-friendly replay-to-case path, full review history, accurate latency scopes, a one-click guided replay, test-set calibration evidence, and compact case/event summaries. | `fraud_risk/`, `dashboard/app.py` | 2026-12-15 working-tree improvements passed local lint and tests; they are not yet released |
+| Build | Implemented feature generation, XGBoost/SMOTENC pipeline, FastAPI scoring, SHAP explanations, SQLite logging, a seven-section dashboard, append-only analyst reviews, and synthetic incident replay through the live API. Added a judge-friendly replay-to-case path, full review history, accurate latency scopes, a one-click guided replay, test-set calibration evidence, and compact case/event summaries. | `fraud_risk/`, `dashboard/app.py` | Commit `8ae73f8` is live; final narrow-screen table refinement passed local checks and awaits release |
 | Test | Added API tests for health, scoring, case review, and error handling, plus CI for lint and tests. | `tests/`, [.github/workflows/ci.yml](https://github.com/pallavibhalse/sentinel-fraud-risk/blob/main/.github/workflows/ci.yml), [passing CI run for commit `6e0484c`](https://github.com/pallavibhalse/sentinel-fraud-risk/actions/runs/48371538291) | Existing CI evidence is for `6e0484c`; 2026-12-15 local Ruff and pytest checks are recorded below. |
 | Review | Fixed training/serving hour consistency, dashboard navigation state handling, transaction history ID mapping, API link targets, and case-review persistence. Rechecked lint/tests after the latest changes. | Current source and test suite | Complete for reviewed issues; no independent security audit claimed |
 | Document | Added setup, architecture, evaluation, limitations, deployment steps, and Codex instructions. | `README.md`, `AGENTS.md`, this file | Complete |
-| Ship | Published the source and commit history to the public GitHub repository and deployed the Docker service on Render. | [Public repository](https://github.com/pallavibhalse/sentinel-fraud-risk), [Live dashboard](https://fraud-risk-analyst.onrender.com), [API health](https://fraud-risk-analyst.onrender.com/health), `Dockerfile`, `render.yaml`, `start.sh` | Render dashboard last reported service **Live** on `6e0484c` (2026-12-10). Dashboard and health loaded on 2026-12-15, but deployed SHA was not checked. Working-tree changes are not deployed. |
+| Ship | Published the source and commit history to the public GitHub repository and deployed the Docker service on Render. | [Public repository](https://github.com/pallavibhalse/sentinel-fraud-risk), [Live dashboard](https://fraud-risk-analyst.onrender.com), [API health](https://fraud-risk-analyst.onrender.com/health), `Dockerfile`, `render.yaml`, `start.sh` | Render reports commit `8ae73f8` **Live** (2026-12-15); dashboard, `/health`, and refreshed `/metrics` loaded successfully. The next table refinement is pending release. |
 | Automate | Added GitHub Actions CI for lint and tests and published the workflow. | [.github/workflows/ci.yml](https://github.com/pallavibhalse/sentinel-fraud-risk/blob/main/.github/workflows/ci.yml), [passing CI run for deployed commit `6e0484c`](https://github.com/pallavibhalse/sentinel-fraud-risk/actions/runs/48371538291) | Workflow passed on the deployed commit |
 
 ## Engineering evidence
@@ -32,7 +32,8 @@
 - Live Render dashboard loaded successfully after the free instance woke; live `/health` returned `{"status":"ok","model_loaded":true}`. The older local check also found `/docs`, `/health`, and `/metrics` returned HTTP 200.
 - Synthetic chronological holdout metrics in the README: PR-AUC 0.260, F1 0.396, and recall at 1% FPR 0.226 at 3.0% synthetic fraud prevalence. These are demo metrics, not real-world performance.
 - Docker image build has not been verified in this environment because Docker is unavailable.
-- The 2026-12-15 working-tree changes to latency measurement, the guided replay entry, model calibration metrics, and compact dashboard tables passed local checks but have not been committed, pushed, or deployed.
+- Render rebuilt the model for commit `8ae73f8`; `/metrics` reported PR-AUC 0.2618, F1 0.3926, recall at 1% FPR 0.2259, no-skill PR-AUC 0.03, and Brier score 0.0246. These are synthetic data results.
+- The final narrow-screen case and transaction table refinement passed local lint and tests and awaits release.
 
 ## Codex capabilities and model record
 
@@ -53,7 +54,7 @@ The chat environment identifies the assistant as Codex based on GPT-6, but does 
 | 2026-12-10 | Review and Document: submission-readiness pass | Repository inspection/editing, lint and test execution, live deployment browser check | GPT-6 family; exact variant not exposed | Not exposed in session metadata | README now links to live dashboard/API; evidence records Render release and verified local checks |
 | 2026-12-10 | Build and Test: guided judge demo path | Dashboard code editing, lint and pytest | GPT-6 family; exact variant not exposed | Not exposed in session metadata | Overview now guides the judge from incident replay to case review; local tests and lint passed |
 | 2026-12-10 | Build and Test: complete case audit history | API/storage/dashboard editing, Ruff, and pytest | GPT-6 family; exact variant not exposed | Not exposed in session metadata | Added chronological review-history endpoint and case desk timeline; Ruff passed and 3 API tests passed |
-| 2026-12-15 | Build/Test/Document: timing, guided demo entry, calibration evidence, and table readability | Repository inspection, code/document editing, Ruff, pytest | GPT-6 family; exact variant not exposed | Not exposed in session metadata | Working-tree changes separate timing scopes, start replay from Overview, add a synthetic test calibration curve, and compact analyst tables; Ruff passed and 3 tests passed, not yet released |
+| 2026-12-15 | Build/Test/Document/Ship: timing, guided demo entry, calibration evidence, and table readability | Repository inspection, code/document editing, Ruff, pytest, GitHub push, Render deploy, browser review | GPT-6 family; exact variant not exposed | Not exposed in session metadata | Commit `8ae73f8` is live on Render; health and new calibration metrics verified, guided replay and case handoff worked; final narrow-screen refinement passed local checks and is pending release |
 
 ## Release checklist
 

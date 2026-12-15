@@ -285,21 +285,15 @@ elif page == "Case desk":
         else:
             case_view = pd.DataFrame([{
                 "Case": f"#{case['id']}",
-                "Time (UTC)": format_timestamp(case["timestamp"]),
                 "Customer": case["user_id"],
-                "Payment": f"{case['amount']:,.2f} · {case['merchant_category'].replace('_', ' ')}",
-                "Risk": f"{float(case['risk_score']):.1%}",
-                "Decision": display_action(case["action"]),
-                "Status": case.get("case_status", "OPEN").title(),
+                "Amount": f"{case['amount']:,.2f}",
+                "Risk / action": f"{float(case['risk_score']):.1%} · {display_action(case['action'])}",
             } for case in visible_cases])
             st.dataframe(case_view, width="stretch", hide_index=True, column_config={
                 "Case": st.column_config.TextColumn(width="small"),
-                "Time (UTC)": st.column_config.TextColumn(width="medium"),
                 "Customer": st.column_config.TextColumn(width="medium"),
-                "Payment": st.column_config.TextColumn(width="medium"),
-                "Risk": st.column_config.TextColumn(width="small"),
-                "Decision": st.column_config.TextColumn(width="small"),
-                "Status": st.column_config.TextColumn(width="small"),
+                "Amount": st.column_config.TextColumn(width="small"),
+                "Risk / action": st.column_config.TextColumn(width="medium"),
             })
             case_by_id = {str(case["id"]): case for case in visible_cases}
             selected_case_id = st.selectbox("Investigate case", list(case_by_id),
@@ -310,6 +304,7 @@ elif page == "Case desk":
             with left:
                 st.metric("Model risk", f"{float(case['risk_score']):.1%}")
                 st.write(f"**Customer:** `{case['user_id']}`")
+                st.write(f"**Review status:** {case.get('case_status', 'OPEN').title()}")
                 st.write(f"**Payment:** {case['amount']:,.2f} · {case['merchant_category'].replace('_', ' ')}")
                 st.write(f"**Distance from home:** {case['distance_from_home_km']:,.1f} km")
                 st.write(f"**Transaction time:** {format_timestamp(case['timestamp'])}")
@@ -435,19 +430,15 @@ elif page == "Transaction explorer":
         if not filtered.empty:
             event_view = pd.DataFrame({
                 "Event": filtered["transaction_id"].map(lambda value: f"#{value}"),
-                "Time (UTC)": filtered["timestamp"].map(format_timestamp),
                 "Customer": filtered["user_id"],
-                "Payment": filtered.apply(lambda row: f"{row['amount']:,.2f} · {row['merchant_category'].replace('_', ' ')}", axis=1),
-                "Risk": filtered["risk_score"].map(lambda value: f"{value:.1%}"),
-                "Decision": filtered["action"].map(display_action),
+                "Amount": filtered["amount"].map(lambda value: f"{value:,.2f}"),
+                "Risk / action": filtered.apply(lambda row: f"{row['risk_score']:.1%} · {display_action(row['action'])}", axis=1),
             })
             st.dataframe(event_view, width="stretch", hide_index=True, column_config={
                 "Event": st.column_config.TextColumn(width="small"),
-                "Time (UTC)": st.column_config.TextColumn(width="medium"),
                 "Customer": st.column_config.TextColumn(width="medium"),
-                "Payment": st.column_config.TextColumn(width="medium"),
-                "Risk": st.column_config.TextColumn(width="small"),
-                "Decision": st.column_config.TextColumn(width="small"),
+                "Amount": st.column_config.TextColumn(width="small"),
+                "Risk / action": st.column_config.TextColumn(width="medium"),
             })
             options = filtered["transaction_id"].astype(str).tolist()
             selected_id = st.selectbox("Open an event", options)

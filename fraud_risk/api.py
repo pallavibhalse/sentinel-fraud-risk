@@ -104,15 +104,16 @@ def get_review_history(transaction_id: int):
 def predict(tx: Transaction):
     if model is None:
         raise HTTPException(status_code=503, detail="Model is not loaded")
+    request_started = time.perf_counter()
     timestamp = tx.timestamp or datetime.now(UTC)
     data = tx.model_dump()
     data["timestamp"] = timestamp.isoformat()
     since = (timestamp - timedelta(days=7)).isoformat()
     features = build_features(data, recent_for_user(tx.user_id, since))
-    started = time.perf_counter()
     row = pd.DataFrame([{key: features[key] for key in FEATURES}])
+    model_started = time.perf_counter()
     risk = float(model.predict_proba(row)[0, 1])
-    model_ms = (time.perf_counter() - started) * 1000
+    model_ms = (time.perf_counter() - model_started) * 1000
     action = "BLOCK" if risk >= block_threshold else "FLAG_FOR_OTP" if risk >= otp_threshold else "APPROVE"
     impacts = []
     try:
@@ -144,9 +145,10 @@ def predict(tx: Transaction):
                 break
     except (ImportError, ValueError, RuntimeError, AttributeError) as exc:
         reasons = ["SHAP explanation unavailable: " + type(exc).__name__]
-    total_ms = (time.perf_counter() - started) * 1000
     item = {**data, "risk_score": risk, "action": action, "reasons": json.dumps(reasons)}
     transaction_id = log_transaction(item)
+    api_processing_ms = (time.perf_counter() - request_started) * 1000
     return {"transaction_id": transaction_id, "risk_score": risk, "risk_percent": round(risk * 100, 1),
         "action": action, "reasons": reasons, "explanations": impacts, "features": features,
-        "model_latency_ms": round(model_ms, 2), "latency_ms": round(total_ms, 2)}
+        "model_latency_ms": round(model_ms, 2), "api_processing_ms": round(api_processing_ms, 2),
+        "latency_ms": round(api_processing_ms, 2)}

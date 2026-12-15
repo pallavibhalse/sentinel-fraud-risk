@@ -7,9 +7,10 @@ import numpy as np
 import pandas as pd
 from imblearn.over_sampling import SMOTENC
 from imblearn.pipeline import Pipeline
+from sklearn.calibration import calibration_curve
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import average_precision_score, f1_score, roc_curve
+from sklearn.metrics import average_precision_score, brier_score_loss, f1_score, roc_curve
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from xgboost import XGBClassifier
 
@@ -61,10 +62,16 @@ def _threshold_metrics(y: np.ndarray, p: np.ndarray, threshold: float) -> dict:
 def evaluate(y: np.ndarray, p: np.ndarray, threshold: float) -> dict:
     fpr, tpr, _ = roc_curve(y, p)
     eligible = np.flatnonzero(fpr <= .01)
+    observed_rate, mean_prediction = calibration_curve(y, p, n_bins=10, strategy="quantile")
     return {"pr_auc": float(average_precision_score(y, p)),
         "f1": float(f1_score(y, p >= threshold, zero_division=0)),
         "recall_at_1pct_fpr": float(tpr[eligible[-1]]) if len(eligible) else 0.0,
-        "threshold": float(threshold), "fraud_rate": float(np.mean(y))}
+        "threshold": float(threshold), "fraud_rate": float(np.mean(y)),
+        "random_baseline_pr_auc": float(np.mean(y)),
+        "brier_score": float(brier_score_loss(y, p)),
+        "calibration_curve": [{"mean_predicted_risk": float(predicted),
+            "observed_fraud_rate": float(observed)}
+            for observed, predicted in zip(observed_rate, mean_prediction)]}
 
 
 def train(csv_path: str | None, output: str, seed: int = 42) -> dict:

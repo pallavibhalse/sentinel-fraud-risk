@@ -62,9 +62,12 @@ def fetch_workspace_data():
 def score_transaction(customer, amount, merchant, distance, timestamp):
     payload = {"user_id": customer, "amount": amount, "merchant_category": merchant,
         "distance_from_home_km": distance, "timestamp": timestamp}
+    request_started = time.perf_counter()
     response = requests.post(f"{API_URL}/predict", json=payload, timeout=30)
     response.raise_for_status()
-    return response.json()
+    result = response.json()
+    result["request_round_trip_ms"] = (time.perf_counter() - request_started) * 1000
+    return result
 
 
 def api_post(path, payload):
@@ -82,6 +85,11 @@ def parse_reasons(value):
         return []
 
 
+def display_action(value):
+    return {"APPROVE": "Approve", "FLAG_FOR_OTP": "OTP review", "BLOCK": "Block"}.get(
+        value, str(value).replace("_", " ").title())
+
+
 def format_timestamp(value):
     parsed = pd.to_datetime(value, utc=True, errors="coerce")
     return value if pd.isna(parsed) else parsed.strftime("%d %b %Y · %H:%M UTC")
@@ -94,6 +102,11 @@ def launch_scenario():
 
 def open_workspace_page(name):
     st.session_state["_pending_workspace_page"] = name
+
+
+def start_guided_replay():
+    st.session_state["_pending_workspace_page"] = "Incident replay"
+    st.session_state["start_guided_replay"] = True
 
 
 def action_counts(frame):
@@ -141,7 +154,9 @@ def show_score(result):
     st.markdown(f"### Decision · <span class='mono'>#{result['transaction_id']}</span>", unsafe_allow_html=True)
     c1, c2, c3 = st.columns(3)
     c1.metric("Fraud risk", f"{risk:.1f}%", action)
-    c2.metric("End-to-end scoring", f"{result['latency_ms']:.1f} ms", f"Model {result['model_latency_ms']:.1f} ms")
+    c2.metric("Scoring API round trip", f"{result['request_round_trip_ms']:.1f} ms",
+        f"API {result['api_processing_ms']:.1f} ms · model {result['model_latency_ms']:.1f} ms",
+        help="Measured by the dashboard backend from the API request through the JSON response. API processing includes behavioral features, model scoring, SHAP explanations, and SQLite logging; model time covers probability prediction only.")
     next_step = {"APPROVE": "Approve payment", "FLAG_FOR_OTP": "Request one-time passcode",
         "BLOCK": "Block payment"}.get(result["action"], action)
     c3.markdown(f'<div class="card decision-card"><div class="card-label">Suggested next step</div>'
@@ -181,7 +196,7 @@ if page == "Overview":
     guide3.markdown("**3 · Review**  \nOpen the case desk and append an analyst disposition.")
     replay_button, single_button = st.columns([1, 1])
     replay_button.button("▶ Start guided incident replay", type="primary", width="stretch",
-        on_click=open_workspace_page, args=("Incident replay",))
+        on_click=start_guided_replay)
     single_button.button("Try one suspicious payment", width="stretch", on_click=launch_scenario)
     count = len(history)
     flagged = int(history["action"].isin(["FLAG_FOR_OTP", "BLOCK"]).sum()) if count else 0
@@ -268,17 +283,24 @@ elif page == "Case desk":
         if not visible_cases:
             st.success("There are no cases in this queue.")
         else:
-            case_table = pd.DataFrame(visible_cases)
-            case_table["risk_score"] = case_table["risk_score"].map(lambda value: f"{value:.1%}")
-            case_table["timestamp"] = case_table["timestamp"].map(format_timestamp)
-            case_view = case_table[[c for c in ["transaction_id", "timestamp", "user_id", "amount",
-                "merchant_category", "risk_score", "action", "case_status"] if c in case_table]].rename(columns={
-                    "transaction_id": "Case", "timestamp": "Time (UTC)", "user_id": "Customer",
-                    "amount": "Amount", "merchant_category": "Merchant", "risk_score": "Risk",
-                    "action": "Recommendation", "case_status": "Review status",
-                })
-            st.dataframe(case_view,
-                width="stretch", hide_index=True)
+            case_view = pd.DataFrame([{
+                "Case": f"#{case['id']}",
+                "Time (UTC)": format_timestamp(case["timestamp"]),
+                "Customer": case["user_id"],
+                "Payment": f"{case['amount']:,.2f} · {case['merchant_category'].replace('_', ' ')}",
+                "Risk": f"{float(case['risk_score']):.1%}",
+                "Decision": display_action(case["action"]),
+                "Status": case.get("case_status", "OPEN").title(),
+            } for case in visible_cases])
+            st.dataframe(case_view, width="stretch", hide_index=True, column_config={
+                "Case": st.column_config.TextColumn(width="small"),
+                "Time (UTC)": st.column_config.TextColumn(width="medium"),
+                "Customer": st.column_config.TextColumn(width="medium"),
+                "Payment": st.column_config.TextColumn(width="medium"),
+                "Risk": st.column_config.TextColumn(width="small"),
+                "Decision": st.column_config.TextColumn(width="small"),
+                "Status": st.column_config.TextColumn(width="small"),
+            })
             case_by_id = {str(case["id"]): case for case in visible_cases}
             selected_case_id = st.selectbox("Investigate case", list(case_by_id),
                 format_func=lambda value: f"#{value} · {case_by_id[value]['action']} · {case_by_id[value]['merchant_category']}")
@@ -301,12 +323,18 @@ elif page == "Case desk":
                     customer_events = customer_events.sort_values("timestamp")
                     customer_events["timestamp"] = customer_events["timestamp"].map(format_timestamp)
                     customer_events["risk_score"] = customer_events["risk_score"].map(lambda value: f"{value:.1%}")
-                    timeline = customer_events[[c for c in ["timestamp", "amount", "merchant_category",
-                        "distance_from_home_km", "risk_score", "action"] if c in customer_events]].rename(columns={
-                        "timestamp": "Time (UTC)", "amount": "Amount", "merchant_category": "Merchant",
-                        "distance_from_home_km": "Distance (km)", "risk_score": "Risk", "action": "Decision",
+                    timeline = pd.DataFrame({
+                        "Time (UTC)": customer_events["timestamp"],
+                        "Payment": customer_events.apply(lambda row: f"{row['amount']:,.2f} · {row['merchant_category'].replace('_', ' ')}", axis=1),
+                        "Risk": customer_events["risk_score"],
+                        "Decision": customer_events["action"].map(display_action),
                     })
-                    st.dataframe(timeline, width="stretch", hide_index=True)
+                    st.dataframe(timeline, width="stretch", hide_index=True, column_config={
+                        "Time (UTC)": st.column_config.TextColumn(width="medium"),
+                        "Payment": st.column_config.TextColumn(width="medium"),
+                        "Risk": st.column_config.TextColumn(width="small"),
+                        "Decision": st.column_config.TextColumn(width="small"),
+                    })
                 else:
                     st.caption("No nearby activity is available for this demo customer.")
             st.markdown("#### Decision audit trail")
@@ -341,7 +369,8 @@ elif page == "Incident replay":
     hero("REPLAYABLE FRAUD SCENARIO", "Watch a customer journey unfold.",
         "A synthetic timeline sends each payment through the live scoring API so you can see normal behavior turn into a suspicious burst.")
     st.info("This replay creates four synthetic events for a new demo customer. It writes to the local demo log and can be investigated in Case desk.", icon="ℹ️")
-    if st.button("▶ Replay overnight incident", type="primary", width="stretch"):
+    start_from_overview = st.session_state.pop("start_guided_replay", False)
+    if st.button("▶ Replay overnight incident", type="primary", width="stretch") or start_from_overview:
         replay_user = f"replay-{uuid4().hex[:8]}"
         first_time = datetime.now(UTC).replace(hour=20, minute=45, second=0, microsecond=0) - timedelta(days=1)
         scenario = [
@@ -404,8 +433,22 @@ elif page == "Transaction explorer":
         b.metric("Mean risk", f"{filtered['risk_score'].mean():.1%}" if len(filtered) else "—")
         c.metric("OTP or block", int(filtered["action"].isin(["FLAG_FOR_OTP", "BLOCK"]).sum()))
         if not filtered.empty:
-            cols = [c for c in ["transaction_id", "timestamp", "user_id", "amount", "merchant_category", "distance_from_home_km", "risk_score", "action"] if c in filtered]
-            st.dataframe(filtered[cols], width="stretch", hide_index=True)
+            event_view = pd.DataFrame({
+                "Event": filtered["transaction_id"].map(lambda value: f"#{value}"),
+                "Time (UTC)": filtered["timestamp"].map(format_timestamp),
+                "Customer": filtered["user_id"],
+                "Payment": filtered.apply(lambda row: f"{row['amount']:,.2f} · {row['merchant_category'].replace('_', ' ')}", axis=1),
+                "Risk": filtered["risk_score"].map(lambda value: f"{value:.1%}"),
+                "Decision": filtered["action"].map(display_action),
+            })
+            st.dataframe(event_view, width="stretch", hide_index=True, column_config={
+                "Event": st.column_config.TextColumn(width="small"),
+                "Time (UTC)": st.column_config.TextColumn(width="medium"),
+                "Customer": st.column_config.TextColumn(width="medium"),
+                "Payment": st.column_config.TextColumn(width="medium"),
+                "Risk": st.column_config.TextColumn(width="small"),
+                "Decision": st.column_config.TextColumn(width="small"),
+            })
             options = filtered["transaction_id"].astype(str).tolist()
             selected_id = st.selectbox("Open an event", options)
             event = filtered[filtered["transaction_id"].astype(str) == selected_id].iloc[0]
@@ -422,12 +465,14 @@ elif page == "Transaction explorer":
 
 elif page == "Model lab":
     hero("MODEL VALIDATION", "Tune the fraud and friction balance.",
-        "Inspect chronological holdout metrics and explore what different review thresholds mean for synthetic validation data.")
+        "Inspect chronological test metrics, compare ranking quality with a no-skill baseline, and explore threshold trade-offs on synthetic validation data.")
     if not metrics:
         st.warning("Model metrics are unavailable until the scoring API is ready.")
     else:
-        p, f, r, prevalence = st.columns(4)
+        p, baseline, f, r, prevalence = st.columns(5)
         p.metric("Chronological PR-AUC", f"{metrics.get('pr_auc', 0):.3f}")
+        baseline.metric("No-skill PR-AUC", f"{metrics.get('random_baseline_pr_auc', metrics.get('fraud_rate', 0)):.3f}",
+            help="For a no-skill ranking, expected PR-AUC equals the positive-class prevalence in the chronological test slice.")
         f.metric("F1 at selected threshold", f"{metrics.get('f1', 0):.3f}")
         r.metric("Recall at 1% FPR", f"{metrics.get('recall_at_1pct_fpr', 0):.3f}")
         prevalence.metric("Synthetic test fraud rate", f"{metrics.get('fraud_rate', 0):.2%}")
@@ -446,8 +491,17 @@ elif page == "Model lab":
             curve_frame = pd.DataFrame(curve).set_index("threshold")[["precision", "recall", "false_positive_rate"]]
             st.line_chart(curve_frame)
             st.caption("The slider is an offline validation estimate. Live action thresholds are set by OTP_THRESHOLD and BLOCK_THRESHOLD on the API.")
+        calibration = metrics.get("calibration_curve", [])
+        if calibration:
+            calibration_frame = pd.DataFrame(calibration).set_index("mean_predicted_risk")
+            calibration_frame["Perfect calibration"] = calibration_frame.index
+            st.markdown("### Probability calibration · chronological test slice")
+            st.metric("Brier score", f"{metrics.get('brier_score', 0):.3f}",
+                help="Mean squared error of predicted fraud probabilities; lower is better.")
+            st.line_chart(calibration_frame)
+            st.caption("Each point groups test transactions into a predicted-risk decile. The diagonal shows perfect calibration. All data is synthetic.")
         with st.expander("How to read these metrics"):
-            st.markdown("- **PR-AUC** measures ranking quality for the rare positive class.\n- **Recall at 1% FPR** asks how much fraud is caught while holding false alarms to a fixed validation rate.\n- **F1** summarizes precision and recall at one selected operating point.\n- Every number here comes from synthetic data and is not evidence of bank performance.")
+            st.markdown("- **PR-AUC** measures ranking quality for the rare positive class; compare it with the no-skill baseline, which equals test fraud prevalence.\n- **Recall at 1% FPR** asks how much fraud is caught when false positives are capped at 1% on the test slice.\n- **F1** summarizes precision and recall at one selected operating point.\n- **Brier score and calibration curve** show whether probability estimates align with observed outcomes on the held-out chronological test slice.\n- Every number here comes from synthetic data and is not evidence of bank performance.")
 
 elif page == "System health":
     hero("SERVICE STATUS", "The demo stack, at a glance.",

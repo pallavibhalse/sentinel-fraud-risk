@@ -63,6 +63,8 @@ Rows are sorted by timestamp and split chronologically: older rows train, the ne
 
 Accuracy is misleading when fraud is rare: labeling every payment genuine can score highly while catching no fraud. We report PR-AUC (positive-class ranking under imbalance), F1 (precision/recall balance at a chosen threshold), and recall at a 1% false-positive rate (fraud caught under a fixed customer-friction budget). The validation slice fits calibration and selects the F1 threshold; final metrics use the untouched chronological test slice. The checked-in training configuration currently reports PR-AUC 0.260, F1 0.396, and recall at 1% FPR 0.226 on its synthetic chronological test split (3.0% synthetic fraud prevalence). These figures demonstrate software behavior only, not bank performance. Production use requires calibration on representative, chronologically held-out data.
 
+The Model Lab compares test PR-AUC with a no-skill baseline equal to test fraud prevalence, and shows a probability-calibration curve plus Brier score on the held-out chronological test slice. Its interactive threshold curve uses validation data, keeping threshold exploration separate from final test evaluation.
+
 ## Deployment
 
 ### Run the whole app in Docker
@@ -73,9 +75,9 @@ Accuracy is misleading when fraud is rare: labeling every payment genuine can sc
 
 The deployment blueprint serves the dashboard at the site root and routes the FastAPI docs and scoring endpoints through the same public hostname. An Nginx gateway also forwards Streamlit's websocket connection to the dashboard.
 
-The included [`render.yaml`](render.yaml) deploys the dashboard and API together as one Docker web service. The current public deployment is [fraud-risk-analyst.onrender.com](https://fraud-risk-analyst.onrender.com), built from the public GitHub repository's `main` branch. Render's service dashboard reported commit `6e0484c` as live when this release record was checked. Future code changes reach the deployment after they are committed and pushed to GitHub and Render completes a successful build. The free web service can sleep after inactivity, delaying the first request while it wakes. Its local SQLite history is temporary and can disappear after restarts, spin-downs, or deploys. This setup is for a shareable demo; a persistent database and always-on capacity need a separately configured paid service or external database.
+The included [`render.yaml`](render.yaml) deploys the dashboard and API together as one Docker web service. The public dashboard is [fraud-risk-analyst.onrender.com](https://fraud-risk-analyst.onrender.com). Render last reported commit `6e0484c` as live on 2026-12-10. On 2026-12-15 the dashboard and `/health` loaded, but the deployed commit was not verified. GitHub `main` was at `6a8c2b3` before the current local improvements; those uncommitted changes are not yet released. Verify the deployed SHA in Render after the next push. The free web service can sleep after inactivity, delaying the first request while it wakes. Its local SQLite history is temporary and can disappear after restarts, spin-downs, or deploys. This setup is for a shareable demo; a persistent database and always-on capacity need a separately configured paid service or external database.
 
-The service scores transactions at `POST /predict` and exposes FastAPI's interactive API docs at `/docs` on the same host. The dashboard shows measured request latency; the project does not claim a guaranteed sub-100ms end-to-end response.
+The service scores transactions at `POST /predict` and exposes FastAPI's interactive API docs at `/docs` on the same host. The score view separates the dashboard-to-API round trip, API processing (behavioral features, model scoring, SHAP, and SQLite logging), and model prediction time. The API retains `latency_ms` as a compatibility alias for `api_processing_ms`. These measurements are diagnostic; the project does not claim a guaranteed sub-100ms end-to-end response.
 
 ## Limitations
 

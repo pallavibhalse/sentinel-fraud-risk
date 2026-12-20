@@ -21,8 +21,8 @@ Sentinel is an educational transaction risk workspace that scores simulated paym
 - [x] Live URL and local setup documented in the README.
 - [x] Dated local lint and test results recorded in the evidence pack.
 - [x] Model and reasoning settings recorded where available, with historical gaps identified.
-- [ ] Open the live demo before submitting and allow the free instance to wake.
-- [ ] Check the latest GitHub Actions run for the submitted commit. The evidence pack identifies the earlier run it verified.
+- [x] Public dashboard returned HTTP 200 and health reported the model loaded on 2026-12-20.
+- [x] [GitHub Actions run](https://github.com/pallavibhalse/sentinel-fraud-risk/actions/runs/50657118630) passed for commit `5eab17e` on 2026-12-20.
 - [ ] Copy the model and reasoning effort shown in your Codex client into the evidence pack if the challenge requires those details for the current session.
 - [ ] Review the challenge form for any additional required fields and submit within the challenge window.
 

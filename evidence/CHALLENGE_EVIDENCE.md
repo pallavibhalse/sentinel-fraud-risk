@@ -4,9 +4,21 @@
 
 **Sentinel — Real-Time Transaction Risk Scoring** is a portfolio demonstration that scores simulated payments, provides a review recommendation, explains model contributions, and records an event in a local dashboard workflow.
 
-**Evidence last reviewed:** 2026-12-15. Release claims identify the exact verified commit where available.
+**Evidence documentation reviewed:** 2026-12-20. Release claims identify the exact verified commit where available. Live verification recorded below took place on 2026-12-15.
 
 **Data boundary:** the training set and sample activity are synthetic. This project contains no real payment-card or customer data and makes no claim of real bank loss reduction or regulatory compliance.
+
+## Judging guide
+
+| Criterion | Weight | Evidence to open |
+|---|---:|---|
+| Lifecycle coverage and depth | 30 | The eight stages below, dated activity log, and repository history |
+| Codex capability use and fit | 25 | Activity log showing where editing, command execution, and browser review were used |
+| Model and reasoning effort discipline | 20 | Model record below. Historical settings that were unavailable are explicitly marked |
+| Working result and engineering craft | 15 | [Live demo](https://fraud-risk-analyst.onrender.com), [README](../README.md), and test results below |
+| Problem worth solving and originality | 10 | The guided payment replay and analyst review show how a risk recommendation becomes a reviewable case |
+
+The live service can take time to wake on the free plan. Start with the guided incident replay on the overview page, then continue to the case desk to inspect a recommendation and its explanation.
 
 ## Lifecycle record
 
@@ -30,7 +42,7 @@
 - GitHub Actions: **passed** on deployed commit `6e0484c` ([run 48371538291](https://github.com/pallavibhalse/sentinel-fraud-risk/actions/runs/48371538291)).
 - Python syntax compilation: passed for the dashboard after the reported bug fixes.
 - Live Render dashboard loaded successfully after the free instance woke; live `/health` returned `{"status":"ok","model_loaded":true}`. The older local check also found `/docs`, `/health`, and `/metrics` returned HTTP 200.
-- Synthetic chronological holdout metrics in the README: PR-AUC 0.260, F1 0.396, and recall at 1% FPR 0.226 at 3.0% synthetic fraud prevalence. These are demo metrics, not real-world performance.
+- The README reports the synthetic chronological holdout results rounded to PR-AUC 0.262, F1 0.393, and recall at 1% FPR 0.226 at 3.0% synthetic fraud prevalence. These are demo metrics with no measured real-world impact.
 - Docker image build has not been verified in this environment because Docker is unavailable.
 - Render rebuilt the model for commit `8ae73f8`; `/metrics` reported PR-AUC 0.2618, F1 0.3926, recall at 1% FPR 0.2259, no-skill PR-AUC 0.03, and Brier score 0.0246. These are synthetic data results.
 - Render reports commit `347975d` **Live**. After deployment, the public health endpoint returned `{"status":"ok","model_loaded":true}`; the guided replay scored four synthetic payments (two approved, two sent for OTP); the compact case queue and customer timeline fit the narrow browser viewport; and the case desk showed the selected payment's model reasons and audit controls.

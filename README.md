@@ -12,12 +12,22 @@ An end-to-end portfolio app that scores a simulated payment through a REST API, 
 flowchart LR
   A[Streamlit analyst app] -->|POST /predict| B[FastAPI scoring API]
   B --> C[Behavioral features]
-  C --> D[Preprocessing + SMOTE + XGBoost]
+  C --> D[Trained preprocessing + XGBoost]
   D --> E[Probability + SHAP reasons]
   B --> F[(SQLite demo transaction log)]
-  G[Chronological history] --> H[Training + PR metrics]
+  G[Chronological history] --> H[Training with SMOTENC + evaluation]
   H --> D
 ```
+
+## Judge walkthrough
+
+1. Open the [live dashboard](https://fraud-risk-analyst.onrender.com). The free instance may take a minute to wake.
+2. On Overview, select **Start guided incident replay**. Watch four synthetic payments receive scores and recommendations.
+3. Select **Continue to this customer's case desk**. Inspect the model reasons and customer timeline, then record a demo disposition if desired.
+4. Open **Model lab** to explore validation thresholds and the held-out evaluation metrics.
+5. Open the [interactive API docs](https://fraud-risk-analyst.onrender.com/docs) to explore the available endpoints.
+
+Demo events are temporary and may be shared with other visitors. Avoid entering real customer information.
 
 ## Challenge evidence
 
@@ -44,7 +54,7 @@ In VS Code, open the project folder and use **Terminal → Run Task** to start t
 
 - `POST /predict` accepts a simulated transaction, derives behavioral fields from recent SQLite history, scores, explains, then logs it.
 - `GET /health` reports service and model status. `GET /metrics` returns offline evaluation metrics. `GET /transactions` returns recent events. `GET /cases` returns flagged events and their latest analyst disposition. `GET /transactions/{id}/reviews` returns the full append-only analyst review history for a flagged event.
-- Use the sidebar's **Overnight high-risk example** to prefill an unusual-hour, distant electronics transaction; the dashboard also has tabs for scoring, model performance, and transaction history.
+- Use **Live simulator** to choose a starting scenario, edit the payment details, and score a simulated transaction. Use **Transaction explorer** to filter recorded events.
 - The Overview opens with a **90-second guided demo**: start an incident replay, inspect the evolving reasons, then use the replay's handoff button to open that customer's cases.
 - **Incident replay** sends a four-event synthetic customer journey through the live scoring API, showing how the risk signal changes over an overnight sequence. After replay, a direct button opens **Case desk** for that customer. The replay writes to the demo event log and creates cases.
 - **Case desk** shows flagged payments, the customer's recent event timeline, stored SHAP reasons, and a human review form. `POST /transactions/{id}/review` appends `CONFIRMED_FRAUD`, `CLEARED`, or `OTP_VERIFIED` with an optional note to the local SQLite audit trail; the complete review history is shown in time order. Analyst feedback does not retrain the model.

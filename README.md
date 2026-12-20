@@ -22,6 +22,7 @@ flowchart LR
 ## Judge walkthrough
 
 For a timed presentation, see the [90-second judge demo script](evidence/JUDGE_DEMO.md).
+The [submission checklist](evidence/SUBMISSION_CHECKLIST.md) includes a project description and remaining checks.
 
 1. Open the [live dashboard](https://fraud-risk-analyst.onrender.com). The free instance may take a minute to wake.
 2. On Overview, select **Start guided incident replay**. Watch four synthetic payments receive scores and recommendations.

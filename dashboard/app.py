@@ -85,6 +85,15 @@ def parse_reasons(value):
         return []
 
 
+def display_reason(reason):
+    """Improve the wording of stored explanations while preserving their values."""
+    subject, separator, remainder = str(reason).partition(" moved the raw model score ")
+    direction, space, detail = remainder.partition(" ")
+    if separator and space and direction in {"increased", "reduced"}:
+        return f"{subject} {direction} the raw model score {detail}"
+    return str(reason)
+
+
 def display_action(value):
     return {"APPROVE": "Approve", "FLAG_FOR_OTP": "OTP review", "BLOCK": "Block"}.get(
         value, str(value).replace("_", " ").title())
@@ -167,7 +176,7 @@ def show_score(result):
     with left:
         st.markdown("#### Why the model reacted")
         for reason in result.get("reasons", []):
-            st.markdown(f"- {reason}")
+            st.markdown(f"- {display_reason(reason)}")
         with st.expander("Inspect engineered behavior features"):
             st.json(result.get("features", {}))
     with right:
@@ -310,7 +319,7 @@ elif page == "Case desk":
                 st.write(f"**Transaction time:** {format_timestamp(case['timestamp'])}")
                 st.markdown("**Model reasons**")
                 for reason in parse_reasons(case.get("reasons")):
-                    st.markdown(f"- {reason}")
+                    st.markdown(f"- {display_reason(reason)}")
             with right:
                 st.markdown("#### Customer activity timeline")
                 customer_events = history[history["user_id"] == case["user_id"]].copy() if "user_id" in history else pd.DataFrame()
@@ -392,7 +401,7 @@ elif page == "Incident replay":
                     current = replay_rows[-1]
                     st.markdown(f"**Latest signal:** {current['event']} → **{current['decision']}** ({current['risk']:.1f}% risk)")
                     for reason in current["reasons"][:2]:
-                        st.markdown(f"- {reason}")
+                        st.markdown(f"- {display_reason(reason)}")
                 time.sleep(.45)
             st.session_state["last_incident_replay"] = {"user_id": replay_user, "events": replay_rows}
             st.success("Replay complete. Open Case desk and search the flagged events for this customer.")
@@ -448,7 +457,7 @@ elif page == "Transaction explorer":
                 l.json({key: event.get(key) for key in ["user_id", "amount", "merchant_category", "timestamp", "distance_from_home_km", "risk_score", "action"]})
                 r.markdown("**Stored decision reasons**")
                 for reason in parse_reasons(event.get("reasons")):
-                    r.markdown(f"- {reason}")
+                    r.markdown(f"- {display_reason(reason)}")
             st.download_button("Export filtered events as CSV", filtered.to_csv(index=False),
                 file_name="sentinel-filtered-events.csv", mime="text/csv")
         else:
@@ -460,7 +469,8 @@ elif page == "Model lab":
     if not metrics:
         st.warning("Model metrics are unavailable until the scoring API is ready.")
     else:
-        p, baseline, f, r, prevalence = st.columns(5)
+        p, baseline, f = st.columns(3)
+        r, prevalence = st.columns(2)
         p.metric("Chronological PR-AUC", f"{metrics.get('pr_auc', 0):.3f}")
         baseline.metric("No-skill PR-AUC", f"{metrics.get('random_baseline_pr_auc', metrics.get('fraud_rate', 0)):.3f}",
             help="For a no-skill ranking, expected PR-AUC equals the positive-class prevalence in the chronological test slice.")

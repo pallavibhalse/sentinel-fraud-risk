@@ -86,6 +86,8 @@ The Model Lab compares test PR-AUC with a no-skill baseline equal to test fraud 
 
 ### Deploy on Render
 
+The latest verified dashboard deployment is [`3e45e19`](https://github.com/pallavibhalse/sentinel-fraud-risk/commit/3e45e19a679b25a66f9209fa4cae75f3e3c6f6e2). Render reported it Live, and the 2026-12-21 walkthrough confirmed the replay, case handoff, simulator, explorer, Model Lab, and system status. The audit form was inspected without submitting a new review.
+
 The deployment blueprint serves the dashboard at the site root and routes the FastAPI docs and scoring endpoints through the same public hostname. An Nginx gateway also forwards Streamlit's websocket connection to the dashboard.
 
 The included [`render.yaml`](render.yaml) deploys the dashboard and API together as one Docker web service. The public dashboard is [fraud-risk-analyst.onrender.com](https://fraud-risk-analyst.onrender.com). Render reports commit `347975d` live as of 2026-12-15; the dashboard, mobile-width case workflow, and `/health` (`status: ok`, model loaded) were verified after deployment. The model metrics were checked on the preceding build, `8ae73f8`. The service uses manual deploys, so a GitHub push must be followed by a deploy from the Render dashboard. The free web service can sleep after inactivity, delaying the first request while it wakes. Its local SQLite history is temporary and can disappear after restarts, spin-downs, or deploys. This setup is for a shareable demo; a persistent database and always-on capacity need a separately configured paid service or external database.

@@ -26,8 +26,10 @@ Sentinel is an educational transaction risk workspace that scores simulated paym
 - [x] Timed presentation script prepared in [JUDGE_DEMO.md](JUDGE_DEMO.md).
 - [x] [GitHub Actions run](https://github.com/pallavibhalse/sentinel-fraud-risk/actions/runs/50657118630) passed for commit `5eab17e` on 2026-12-20.
 - [ ] Copy the model and reasoning effort shown in your Codex client into the evidence pack if the challenge requires those details for the current session.
-- [ ] Capture the four suggested screenshots after the dashboard finishes updating.
-- [ ] Record or rehearse the 90-second presentation with the live service already open.
+- [x] Capture the four suggested screenshots. Local copies are in `evidence/screenshots/`.
+- [x] Build a captioned 90-second screenshot preview at `evidence/Sentinel-90-second-preview.avi`.
+- [ ] Rehearse or record a narrated live walkthrough if the challenge requires one.
+- [ ] Attach the screenshots and preview to the submission if required. They are currently local files.
 - [ ] Review the challenge form for any additional required fields and submit within the challenge window.
 
 ## Demo order

@@ -1,21 +1,30 @@
 # Sentinel judge demo
 
-## 90-second walkthrough
+## 90-second presentation
 
-Open the [live dashboard](https://fraud-risk-analyst.onrender.com) before presenting. The free Render instance may take a minute or more to wake.
+Open the [live dashboard](https://fraud-risk-analyst.onrender.com/) before presenting. The free instance may take a minute or more to wake. Expand the sidebar if it is collapsed.
 
-**0–15 seconds** — “Sentinel is a portfolio demo of how a payment risk analyst can review simulated transactions. It scores a payment, recommends an action, and shows the model's contributing signals.”
+| Time | What to show | What to say |
+|---|---|---|
+| 0–15 sec | Overview | “Sentinel is an educational workspace for reviewing simulated card payments. It combines a risk recommendation with an explanation and a human review workflow.” |
+| 15–40 sec | Select **Start guided incident replay**. Wait for four events and point to the latest signal. | “This synthetic customer starts with everyday purchases. The later payments receive a verification recommendation in this example. The explanation shows which inputs moved the raw model score.” |
+| 40–65 sec | Select **Continue to this customer's case desk**. Show the selected case, timeline, and audit form. | “The analyst can inspect the payment alongside the customer's activity and append a disposition to the audit trail. The review is recorded for the demo and does not retrain the model.” |
+| 65–90 sec | Open **Model lab**. Show the metrics and move the review threshold slightly. | “The threshold workbench shows the validation trade-off between catching fraud and interrupting genuine payments. On the synthetic chronological test slice, PR-AUC was 0.262 against a 0.030 no-skill baseline. These results do not establish real bank performance.” |
 
-**15–40 seconds** — On Overview, select **Start guided incident replay**. Point out the two ordinary payments and the two sent for OTP review in the recorded example. Scores and recommendations depend on the current model and policy.
+Scores and recommendations may vary with the model and policy. SHAP values are raw model-score contributions, not changes in calibrated probability.
 
-**40–65 seconds** — Select **Continue to this customer's case desk**. Open a flagged case and show the customer timeline, model reasons, and disposition form. Explain that analyst reviews are appended to the demo audit trail.
+## Presenter preparation
 
-**65–90 seconds** — Open **Model lab**. Explain that the threshold slider explores validation trade-offs between catching fraud and interrupting genuine payments. The recorded synthetic test results were PR-AUC 0.262, F1 0.393, and recall at 1% false-positive rate 0.226.
+1. Open the dashboard and wait for **Scoring engine online**.
+2. Rehearse the replay and handoff once. Each replay creates synthetic events in the shared demo log.
+3. Keep the [repository](https://github.com/pallavibhalse/sentinel-fraud-risk) and [evidence pack](CHALLENGE_EVIDENCE.md) ready as a fallback.
+4. If the service is slow, show the saved evidence and architecture in the [README](../README.md). Avoid entering real customer data.
 
-## Close
+## Suggested screenshots
 
-“The project includes a reproducible local setup, automated checks, and a public deployment. The data is synthetic and the results do not establish real bank performance.”
+- Overview with the guided demo button.
+- Completed replay with the latest signal and four-event timeline.
+- Case desk with the model reasons, customer timeline, and audit form.
+- Model lab with the test metrics, threshold workbench, and calibration chart.
 
-## If the live service is slow
-
-Open the dashboard ahead of the demo. If it is unavailable, use the [README](../README.md) for the architecture and local setup, and the [challenge evidence pack](CHALLENGE_EVIDENCE.md) for the dated verification record. The local setup requires Python 3.11 or newer.
+Capture screenshots after the page finishes updating. Use synthetic demo data only. The screenshots are supporting evidence and the live demo remains the interactive walkthrough.

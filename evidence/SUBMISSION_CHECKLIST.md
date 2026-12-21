@@ -22,8 +22,12 @@ Sentinel is an educational transaction risk workspace that scores simulated paym
 - [x] Dated local lint and test results recorded in the evidence pack.
 - [x] Model and reasoning settings recorded where available, with historical gaps identified.
 - [x] Public dashboard returned HTTP 200 and health reported the model loaded on 2026-12-20.
+- [x] Live walkthrough on 2026-12-21 verified the replay, case handoff, simulator result, explorer, Model Lab and system status on the deployed dashboard.
+- [x] Timed presentation script prepared in [JUDGE_DEMO.md](JUDGE_DEMO.md).
 - [x] [GitHub Actions run](https://github.com/pallavibhalse/sentinel-fraud-risk/actions/runs/50657118630) passed for commit `5eab17e` on 2026-12-20.
 - [ ] Copy the model and reasoning effort shown in your Codex client into the evidence pack if the challenge requires those details for the current session.
+- [ ] Capture the four suggested screenshots after the dashboard finishes updating.
+- [ ] Record or rehearse the 90-second presentation with the live service already open.
 - [ ] Review the challenge form for any additional required fields and submit within the challenge window.
 
 ## Demo order

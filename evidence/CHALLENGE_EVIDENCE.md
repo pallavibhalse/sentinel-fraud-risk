@@ -1,5 +1,12 @@
 # Codex challenge evidence pack
 
+## Latest verified walkthrough · 2026-12-21
+
+Render reported commit `3e45e19` live. The public walkthrough confirmed the overview, four-event synthetic replay, case handoff, simulator scoring, transaction explorer, Model Lab charts and threshold control, and System health (API OK, model loaded). The audit form was visible; no new review was submitted.
+
+Local Ruff checks passed. Pytest reported 3 passed and 1 Starlette/httpx deprecation warning. The [timed presentation](JUDGE_DEMO.md) and [submission checklist](SUBMISSION_CHECKLIST.md) cover the next steps.
+
+
 ## Project
 
 **Sentinel — Real-Time Transaction Risk Scoring** is a portfolio demonstration that scores simulated payments, provides a review recommendation, explains model contributions, and records an event in a local dashboard workflow.
